@@ -76,7 +76,7 @@ __device__ __host__ inline Vector3<T> hc_u_plus(Vector3<T> u_minus, Vector3<T> u
 }
 
 template <std::floating_point T>
-inline void hc_update(Particles<T> &particles_data, VectorField<T> &e_data, VectorField<T> &b_data, T dt) noexcept {
+inline void hc_push(Particles<T> &particles_data, VectorField<T> &e_data, VectorField<T> &b_data, T dt) noexcept {
 	ParticlesView<T> particles = particles_data.get_cpu_view();
 	VectorFieldView<T> e = e_data.get_cpu_view(), b = b_data.get_cpu_view();
 	#pragma omp parallel for simd schedule(static)
@@ -109,6 +109,6 @@ inline void hc_update(Particles<T> &particles_data, VectorField<T> &e_data, Vect
 	}
 }
 
-template <std::floating_point T> void hc_update_gpu(Particles<T> &particles_data, const VectorField<T> &e_data, const VectorField<T> &b_data, T dt) noexcept;
+template <std::floating_point T> void hc_push_gpu(Particles<T> &particles_data, const VectorField<T> &e_data, const VectorField<T> &b_data, T dt) noexcept;
 
 #endif

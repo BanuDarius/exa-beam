@@ -4,7 +4,7 @@
 #include "higuera_cary.hpp"
 
 template <std::floating_point T>
-__global__ void hc_update_gpu_kernel(ParticlesView<T> particles, const VectorFieldView<T> e, const VectorFieldView<T> b, T dt) {
+__global__ void hc_push_gpu_kernel(ParticlesView<T> particles, const VectorFieldView<T> e, const VectorFieldView<T> b, T dt) {
 	std::size_t idx = blockDim.x * blockIdx.x + threadIdx.x;
 	if(idx < particles.particle_num) {
 		Vector3<T> r_vec = particles.get_position(idx);
@@ -36,17 +36,17 @@ __global__ void hc_update_gpu_kernel(ParticlesView<T> particles, const VectorFie
 }
 
 template <std::floating_point T>
-void hc_update_gpu(Particles<T> &particles_data, const VectorField<T> &e_data, const VectorField<T> &b_data, T dt) noexcept {
+void hc_push_gpu(Particles<T> &particles_data, const VectorField<T> &e_data, const VectorField<T> &b_data, T dt) noexcept {
 	std::size_t particle_num = particles_data.particle_num;
 	dim3 threads(threads_1d_nx);
 	dim3 blocks((particle_num + threads.x - 1) / threads.x);
 	
 	ParticlesView<T> particles= particles_data.get_gpu_view();
 	VectorFieldView<T> e = e_data.get_gpu_view(), b = b_data.get_gpu_view();
-	hc_update_gpu_kernel<<<blocks, threads>>>(particles, e, b, dt);
+	hc_push_gpu_kernel<<<blocks, threads>>>(particles, e, b, dt);
 	CUDA_CHECK(cudaGetLastError());
 }
 
-template void hc_update_gpu<double>(Particles<double> &particles_data, const VectorField<double> &e_data, const VectorField<double> &b_data, double dt) noexcept;
+template void hc_push_gpu<double>(Particles<double> &particles_data, const VectorField<double> &e_data, const VectorField<double> &b_data, double dt) noexcept;
 
-template void hc_update_gpu<float>(Particles<float> &particles_data, const VectorField<float> &e_data, const VectorField<float> &b_data, float dt) noexcept;
+template void hc_push_gpu<float>(Particles<float> &particles_data, const VectorField<float> &e_data, const VectorField<float> &b_data, float dt) noexcept;
