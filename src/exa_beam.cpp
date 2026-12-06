@@ -46,18 +46,17 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
-		
 		if(step % substeps == 0) {
 			if(use_gpu) {
 				e_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				b_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
+				diagnostics[0] = total_energy_gpu(e_data, b_data);
+				diagnostics[1] = divergence_e_gpu(e_data);
+			} else {
+				diagnostics[0] = total_energy(e_data, b_data);
+				diagnostics[1] = divergence_e(e_data);
 			}
-			if(use_gpu) diagnostics[0] = total_energy_gpu(e_data, b_data);
-			else diagnostics[0] = total_energy(e_data, b_data);
-			
-			if(use_gpu) diagnostics[1] = divergence_e_gpu(e_data);
-			else diagnostics[1] = divergence_e(e_data);
 			
 			output_diagnostics.write(reinterpret_cast<const char*>(diagnostics.data()), sizeof(float) * diagnostics.size());
 			
