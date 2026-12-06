@@ -37,13 +37,12 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	else initialize_ebj(e_data, b_data, j_data, lasers, dt);
 	
 	for(int step = 0; step < steps; step++) {
-		if(use_gpu) hc_update_gpu(particles_data, e_data, b_data, dt);
-		else hc_update(particles_data, e_data, b_data, dt);
-		
 		if(use_gpu) {
+			hc_update_gpu(particles_data, e_data, b_data, dt);
 			fdtd_update_b_gpu(b_data, e_data, dt);
 			fdtd_update_e_gpu(e_data, b_data, j_data, dt);
 		} else {
+			hc_update(particles_data, e_data, b_data, dt);
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
