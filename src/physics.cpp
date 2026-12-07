@@ -107,6 +107,13 @@ void fdtd_update_e(VectorField<T> &e_data, const VectorField<T> &b_data, const V
 }
 
 template <std::floating_point T>
+void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_data) noexcept {
+	VectorFieldView J = j_data.get_cpu_view();
+	ParticlesView particles = particles_data.get_cpu_view();
+	//TODO...
+}
+
+template <std::floating_point T>
 T total_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept {
 	VectorFieldView e = e_data.get_cpu_view(), b = b_data.get_cpu_view();
 	
@@ -231,6 +238,7 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 template void compute_lz<double>(ScalarField<double> &lz_field, const Particles<double> &particles) noexcept;
 template void fdtd_update_b<double>(VectorField<double> &b_data, const VectorField<double> &e_data, double dt) noexcept;
 template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
+template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data) noexcept;
 template double total_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
 template double divergence_e<double>(const VectorField<double> &e_data) noexcept;
 template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
@@ -238,6 +246,7 @@ template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<do
 template void compute_lz<float>(ScalarField<float> &lz_field, const Particles<float> &particles) noexcept;
 template void fdtd_update_b<float>(VectorField<float> &b_data, const VectorField<float> &e_data, float dt) noexcept;
 template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
+template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data) noexcept;
 template float total_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
 template float divergence_e<float>(const VectorField<float> &e_data) noexcept;
 template void initialize_ebj<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, std::span<const Laser<float>> lasers, float dt) noexcept;
