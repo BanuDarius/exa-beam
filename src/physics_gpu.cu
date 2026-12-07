@@ -246,19 +246,19 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 
 template <std::floating_point T>
 void compute_lz_gpu(ScalarField<T> &lz_data, const Particles<T> &particles_data) noexcept {
+	ScalarFieldView lz = lz_data.get_gpu_view();
+	ParticlesView particles = particles_data.get_gpu_view();
 	std::size_t particle_num = particles_data.particle_num;
 	dim3 threads(threads_1d_nx);
 	dim3 blocks((particle_num + threads.x - 1) / threads.x);
 	
-	ScalarFieldView<T> lz = lz_data.get_gpu_view();
-	ParticlesView<T> particles = particles_data.get_gpu_view();
 	compute_lz_gpu_kernel<<<blocks, threads>>>(lz, particles);
 	CUDA_CHECK(cudaGetLastError());
 }
 
 template <std::floating_point T>
 void fdtd_update_b_gpu(VectorField<T> &b_data, const VectorField<T> &e_data, T dt) noexcept {
-	VectorFieldView<T> b = b_data.get_gpu_view(), e = e_data.get_gpu_view();
+	VectorFieldView b = b_data.get_gpu_view(), e = e_data.get_gpu_view();
 	int nx = b_data.num[0], ny = b_data.num[1], nz = b_data.num[2];
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	dim3 blocks(
@@ -273,9 +273,8 @@ void fdtd_update_b_gpu(VectorField<T> &b_data, const VectorField<T> &e_data, T d
 
 template <std::floating_point T>
 void fdtd_update_e_gpu(VectorField<T> &e_data, const VectorField<T> &b_data, const VectorField<T> &j_data, T dt) noexcept {
-	VectorFieldView<T> e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
+	VectorFieldView e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
 	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2];
-
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	dim3 blocks(
 		(nx + threads.x - 1) / threads.x,
@@ -306,7 +305,7 @@ void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particle
 
 template <std::floating_point T>
 T total_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept {
-	VectorFieldView<T> b = b_data.get_gpu_view(), e = e_data.get_gpu_view();
+	VectorFieldView b = b_data.get_gpu_view(), e = e_data.get_gpu_view();
 	T dV = e.dx[0] * e.dx[1] * e.dx[2];
 	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2];
 	
@@ -332,7 +331,7 @@ T total_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) n
 
 template <std::floating_point T>
 T divergence_e_gpu(const VectorField<T> &e_data) noexcept {
-	VectorFieldView<T> e = e_data.get_gpu_view();
+	VectorFieldView e = e_data.get_gpu_view();
 	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
 	
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
@@ -357,7 +356,7 @@ T divergence_e_gpu(const VectorField<T> &e_data) noexcept {
 
 template <std::floating_point T>
 void initialize_ebj_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T> &j_data, const DeviceLasers<T> &lasers, T dt) noexcept {
-	VectorFieldView<T> e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
+	VectorFieldView e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
 	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2];
 
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
