@@ -3,6 +3,7 @@
 
 #include <cuda/std/cmath>
 #include <cuda/std/array>
+#include <cuda/std/algorithm>
 
 #include "physics.hpp"
 #include "math_functions.hpp"
@@ -107,10 +108,69 @@ void fdtd_update_e(VectorField<T> &e_data, const VectorField<T> &b_data, const V
 }
 
 template <std::floating_point T>
-void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_data) noexcept {
+void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_cpu_view();
 	ParticlesView particles = particles_data.get_cpu_view();
-	//TODO...
+	int nx = J.num[0], ny = J.num[1], nz = J.num[2];
+	T inv_dx = J.inv_dx[0], inv_dy = J.inv_dx[1], inv_dz = J.inv_dx[2];
+	T r_max_x = J.r_max[0], r_max_y = J.r_max[1], r_max_z = J.r_max[2];
+	
+	#pragma omp parallel for simd collapse(3) schedule(static)
+	for(int k = 0; k < nz; k++)
+		for(int j = 0; j < ny; j++)
+			for(int i = 0; i < nx; i++) {
+				J.set_x(T(0.0), i, j, k);
+				J.set_y(T(0.0), i, j, k);
+				J.set_z(T(0.0), i, j, k);
+			}
+	
+	#pragma omp parallel for schedule(static)
+	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
+		Vector3 r_new = particles.get_position(idx);
+		Vector3 u_vec = particles.get_velocity(idx);
+		T gamma_half = particles.get_gamma(idx);
+		
+		Vector3 dr = u_vec * (dt / gamma_half);
+		Vector3 r_old = r_new - dr;
+		
+		Vector3 xi_old = {
+			(r_old[0] + r_max_x) * inv_dx,
+			(r_old[1] + r_max_y) * inv_dy,
+			(r_old[2] + r_max_z) * inv_dz
+		};
+		Vector3 xi_new = {
+			(r_new[0] + r_max_x) * inv_dx,
+			(r_new[1] + r_max_y) * inv_dy,
+			(r_new[2] + r_max_z) * inv_dz
+		};
+		
+		Vector3 index_old = {
+			cuda::std::floor(xi_old[0]),
+			cuda::std::floor(xi_old[1]),
+			cuda::std::floor(xi_old[2])
+		};
+		Vector3 index_new = {
+			cuda::std::floor(xi_new[0]),
+			cuda::std::floor(xi_new[1]),
+			cuda::std::floor(xi_new[2])
+		};
+		
+		Vector3 xi_relay = {
+			(index_old[0] == index_new[0]) ? xi_new[0] : cuda::std::max(index_old[0], index_new[0]),
+			(index_old[1] == index_new[1]) ? xi_new[1] : cuda::std::max(index_old[1], index_new[1]),
+			(index_old[2] == index_new[2]) ? xi_new[2] : cuda::std::max(index_old[2], index_new[2])
+		};
+		
+		Vector3 one = { T(1.0), T(1.0), T(1.0) };
+		
+		Vector3 S_old = one - (xi_old - index_old);
+		Vector3 S_old_relay = one - (xi_relay - index_old);
+		Vector3 dxi_old = xi_relay - xi_old;
+		
+		Vector3 S_new = one - (xi_new - index_new);
+		Vector3 S_new_relay = one - (xi_relay - index_new);
+		Vector3 dxi_new = xi_new - xi_relay;
+	}
 }
 
 template <std::floating_point T>
@@ -238,7 +298,7 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 template void compute_lz<double>(ScalarField<double> &lz_field, const Particles<double> &particles) noexcept;
 template void fdtd_update_b<double>(VectorField<double> &b_data, const VectorField<double> &e_data, double dt) noexcept;
 template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
-template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data) noexcept;
+template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template double total_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
 template double divergence_e<double>(const VectorField<double> &e_data) noexcept;
 template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
@@ -246,7 +306,7 @@ template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<do
 template void compute_lz<float>(ScalarField<float> &lz_field, const Particles<float> &particles) noexcept;
 template void fdtd_update_b<float>(VectorField<float> &b_data, const VectorField<float> &e_data, float dt) noexcept;
 template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
-template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data) noexcept;
+template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template float total_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
 template float divergence_e<float>(const VectorField<float> &e_data) noexcept;
 template void initialize_ebj<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, std::span<const Laser<float>> lasers, float dt) noexcept;

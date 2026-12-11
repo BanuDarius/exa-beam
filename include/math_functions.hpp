@@ -10,6 +10,8 @@
 #include <cuda/std/array>
 #include <cuda/std/cmath>
 
+using VectorInt3 = cuda::std::array<int, 3>;
+template <std::floating_point T> using Mat2x2 = cuda::std::array<cuda::std::array<T, 2>, 2>;
 template <std::floating_point T> using Vector3 = cuda::std::array<T, 3>;
 template <std::floating_point T> using EBVector3 = cuda::std::array<Vector3<T>, 2>;
 

@@ -44,7 +44,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_e_gpu(e_data, b_data, j_data, dt);
 		} else {
 			hc_push(particles_data, e_data, b_data, dt);
-			ez_deposit_current(j_data, particles_data);
+			ez_deposit_current(j_data, particles_data, dt);
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
