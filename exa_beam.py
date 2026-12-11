@@ -9,13 +9,13 @@ import scripts.plot as plot
 
 c = 137.036
 
-use_gpu = True
+use_gpu = False
 use_floats = True
 output_laser_fields = True
 
 steps = 2000
 substeps = 100
-num = [ 128, 128, 256 ]
+num = [ 32, 32, 64 ]
 max_dim_mult = [ 3.0, 3.0, 6.0 ]
 
 p = 0

@@ -39,7 +39,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	for(int step = 0; step < steps; step++) {
 		if(use_gpu) {
 			hc_push_gpu(particles_data, e_data, b_data, dt);
-			ez_deposit_current_gpu(j_data, particles_data);
+			ez_deposit_current_gpu(j_data, particles_data, dt);
 			fdtd_update_b_gpu(b_data, e_data, dt);
 			fdtd_update_e_gpu(e_data, b_data, j_data, dt);
 		} else {
@@ -52,6 +52,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			if(use_gpu) {
 				e_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				b_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
+				j_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				diagnostics[0] = total_energy_gpu(e_data, b_data);
 				diagnostics[1] = divergence_e_gpu(e_data);

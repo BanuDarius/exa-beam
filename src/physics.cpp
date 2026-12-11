@@ -20,8 +20,8 @@ void compute_lz(ScalarField<T> &lz_data, const Particles<T> &particles_data) noe
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
 				std::size_t idx = grid_idx(i, j, k, nx, ny, nz);
-				Vector3<T> r_vec = particles.get_position(idx);
-				Vector3<T> u_vec = particles.get_velocity(idx);
+				Vector3 r_vec = particles.get_position(idx);
+				Vector3 u_vec = particles.get_velocity(idx);
 				T x = r_vec[0], y = r_vec[1];
 				T ux = u_vec[0], uy = u_vec[1];
 				
@@ -126,6 +126,7 @@ void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_da
 	
 	#pragma omp parallel for schedule(static)
 	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
+		T q_dt = e_0<T> / dt;
 		Vector3 r_new = particles.get_position(idx);
 		Vector3 u_vec = particles.get_velocity(idx);
 		T gamma_half = particles.get_gamma(idx);
@@ -170,6 +171,18 @@ void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_da
 		Vector3 S_new = one - (xi_new - index_new);
 		Vector3 S_new_relay = one - (xi_relay - index_new);
 		Vector3 dxi_new = xi_new - xi_relay;
+		
+		Mat2x2<T> Wx1{}, Wy1{}, Wz1{}, Jx1{}, Jy1{}, Jz1{};
+		ez_segment_w(Wx1, Wy1, Wz1, S_old, S_old_relay, dxi_old);
+		ez_segment_j(Jx1, Jy1, Jz1, Wx1, Wy1, Wz1, dxi_old, J.inv_dx, q_dt);
+		ez_sum_j(J, Jx1, Jy1, Jz1, index_old, dxi_old);
+		
+		if(index_old[0] != index_new[0] || index_old[1] != index_new[1] || index_old[2] != index_new[2]) {
+			Mat2x2<T> Wx2{}, Wy2{}, Wz2{}, Jx2{}, Jy2{}, Jz2{};
+			ez_segment_w(Wx2, Wy2, Wz2, S_new_relay, S_new, dxi_new);
+			ez_segment_j(Jx2, Jy2, Jz2, Wx2, Wy2, Wz2, dxi_new, J.inv_dx, q_dt);
+			ez_sum_j(J, Jx2, Jy2, Jz2, index_new, dxi_new);
+		}
 	}
 }
 
@@ -184,10 +197,10 @@ T total_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexc
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
-				Vector3<T> e_vec = e.get_vector(i, j, k), b_vec = b.get_vector(i, j, k);
+				Vector3 e_vec = e.get_vector(i, j, k), b_vec = b.get_vector(i, j, k);
 				energy += T(0.5) * (dot(e_vec, e_vec) + c2<T> * dot(b_vec, b_vec));
 			}
-	return energy * dV;
+	return energy * dV / (T(4.0) * pi<T>);
 }
 
 template <std::floating_point T>
@@ -230,12 +243,12 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 				T y = - r_max_y + static_cast<T>(j) * dy;
 				T z = - r_max_z + static_cast<T>(k) * dz;
 				
-				Vector3<T> r_vec_global = { x + dx * T(0.5), y, z };
+				Vector3 r_vec_global = { x + dx * T(0.5), y, z };
 				T e_x = T(0.0);
 				if(i < nx - 1 && j < ny - 1 && j > 0 && k < nz - 1 && k > 0)
 					for(int q = 0; q < num_lasers; q++) {
-						Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-						Vector3<T> e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
+						Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+						Vector3 e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
 						e_x += lasers[q].vec_local_to_global(e_vec_local)[0];
 					}
 				e.set_x(e_x, i, j, k);
@@ -245,8 +258,8 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 				T e_y = T(0.0);
 				if(i < nx - 1 && i > 0 && j < ny - 1 && k < nz - 1 && k > 0)
 					for(int q = 0; q < num_lasers; q++) {
-						Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-						Vector3<T> e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
+						Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+						Vector3 e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
 						e_y += lasers[q].vec_local_to_global(e_vec_local)[1];
 					}
 				e.set_y(e_y, i, j, k);
@@ -256,8 +269,8 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 				T e_z = T(0.0);
 				if(i < nx - 1 && i > 0 && j < ny - 1 && j > 0 && k < nz - 1)
 					for(int q = 0; q < num_lasers; q++) {
-						Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-						Vector3<T> e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
+						Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+						Vector3 e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
 						e_z += lasers[q].vec_local_to_global(e_vec_local)[2];
 					}
 				e.set_z(e_z, i, j, k);
@@ -267,8 +280,8 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 				T b_x = T(0.0);
 				if(i < nx - 1 && i > 0 && j < ny - 1 && k < nz - 1)
 					for(int q = 0; q < num_lasers; q++) {
-						Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-						Vector3<T> b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+						Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+						Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
 						b_x += lasers[q].vec_local_to_global(b_vec_local)[0];
 					}
 				b.set_x(b_x, i, j, k);
@@ -277,8 +290,8 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 				T b_y = T(0.0);
 				if(i < nx - 1 && j < ny - 1 && j > 0 && k < nz - 1)
 					for(int q = 0; q < num_lasers; q++) {
-						Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-						Vector3<T> b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+						Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+						Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
 						b_y += lasers[q].vec_local_to_global(b_vec_local)[1];
 					}
 				b.set_y(b_y, i, j, k);
@@ -287,8 +300,8 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 				T b_z = T(0.0);
 				if(i < nx - 1 && j < ny - 1 && k < nz - 1 && k > 0)
 					for(int q = 0; q < num_lasers; q++) {
-						Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-						Vector3<T> b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+						Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+						Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
 						b_z += lasers[q].vec_local_to_global(b_vec_local)[2];
 					}
 				b.set_z(b_z, i, j, k);

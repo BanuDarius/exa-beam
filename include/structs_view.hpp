@@ -166,6 +166,36 @@ struct VectorFieldView {
 			z[idx] = z_new;
 		#endif
 	}
+	__device__ __host__ void atomic_add_x(T x_new, int i, int j, int k) noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
+			#pragma omp atomic update
+			ptr_x[idx] += x_new;
+		#else
+			atomicAdd(&x[idx], x_new);
+		#endif
+	}
+	__device__ __host__ void atomic_add_y(T y_new, int i, int j, int k) noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
+			#pragma omp atomic update
+			ptr_y[idx] += y_new;
+		#else
+			atomicAdd(&y[idx], y_new);
+		#endif
+	}
+	__device__ __host__ void atomic_add_z(T z_new, int i, int j, int k) noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
+			#pragma omp atomic update
+			ptr_z[idx] += z_new;
+		#else
+			atomicAdd(&z[idx], z_new);
+		#endif
+	}
 	__device__ __host__ Vector3<T> get_vector(int i, int j, int k) const noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)

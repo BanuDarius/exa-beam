@@ -4,6 +4,7 @@
 #include <cuda_runtime.h>
 #include <cuda/std/array>
 
+#include "physics.hpp"
 #include "physics_gpu.hpp"
 #include "math_functions.hpp"
 #include "laguerre_gauss.hpp"
@@ -13,8 +14,8 @@ __global__ void compute_lz_gpu_kernel(ScalarFieldView<T> lz, const ParticlesView
 	std::size_t grid_points = lz.field_size;
 	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
 	if(idx < grid_points) {
-		Vector3<T> r_vec = particles.get_position(idx);
-		Vector3<T> u_vec = particles.get_velocity(idx);
+		Vector3 r_vec = particles.get_position(idx);
+		Vector3 u_vec = particles.get_velocity(idx);
 		T x = r_vec[0], y = r_vec[1];
 		T ux = u_vec[0], uy = u_vec[1];
 		
@@ -91,7 +92,7 @@ __global__ void fdtd_update_e_gpu_kernel(VectorFieldView<T> e, const VectorField
 }
 
 template <std::floating_point T>
-__global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const ParticlesView<T> particles) {
+__global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const ParticlesView<T> particles, T dt) {
 	int i = blockIdx.x * blockDim.x + threadIdx.x;
 	int j = blockIdx.y * blockDim.y + threadIdx.y;
 	int k = blockIdx.z * blockDim.z + threadIdx.z;
@@ -112,7 +113,7 @@ __global__ void total_energy_gpu_kernel(const VectorFieldView<T> e, const Vector
 	
 	T energy = T(0.0);
 	if(i < nx && j < ny && k < nz) {
-		Vector3<T> e_vec = e.get_vector(i, j, k), b_vec = b.get_vector(i, j, k);
+		Vector3 e_vec = e.get_vector(i, j, k), b_vec = b.get_vector(i, j, k);
 		energy = T(0.5) * (dot(e_vec, e_vec) + c2<T> * dot(b_vec, b_vec));
 	}
 	shared_energy[local_idx] = energy;
@@ -183,8 +184,8 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		T e_x = T(0.0);
 		if(i < nx - 1 && j < ny - 1 && j > 0 && k < nz - 1 && k > 0)
 			for(int q = 0; q < num_lasers; q++) {
-				Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3<T> e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
+				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+				Vector3 e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
 				e_x += lasers[q].vec_local_to_global(e_vec_local)[0];
 			}
 		e.set_x(e_x, i, j, k);
@@ -194,8 +195,8 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		T e_y = T(0.0);
 		if(i < nx - 1 && i > 0 && j < ny - 1 && k < nz - 1 && k > 0)
 			for(int q = 0; q < num_lasers; q++) {
-				Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3<T> e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
+				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+				Vector3 e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
 				e_y += lasers[q].vec_local_to_global(e_vec_local)[1];
 			}
 		e.set_y(e_y, i, j, k);
@@ -205,8 +206,8 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		T e_z = T(0.0);
 		if(i < nx - 1 && i > 0 && j < ny - 1 && j > 0 && k < nz - 1)
 			for(int q = 0; q < num_lasers; q++) {
-				Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3<T> e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
+				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+				Vector3 e_vec_local = lg_compute_e(lasers[q], r_vec_local, T(0.0));
 				e_z += lasers[q].vec_local_to_global(e_vec_local)[2];
 			}
 		e.set_z(e_z, i, j, k);
@@ -216,8 +217,8 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		T b_x = T(0.0);
 		if(i < nx - 1 && i > 0 && j < ny - 1 && k < nz - 1)
 			for(int q = 0; q < num_lasers; q++) {
-				Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3<T> b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
 				b_x += lasers[q].vec_local_to_global(b_vec_local)[0];
 			}
 		b.set_x(b_x, i, j, k);
@@ -226,8 +227,8 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		T b_y = T(0.0);
 		if(i < nx - 1 && j < ny - 1 && j > 0 && k < nz - 1)
 			for(int q = 0; q < num_lasers; q++) {
-				Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3<T> b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
 				b_y += lasers[q].vec_local_to_global(b_vec_local)[1];
 			}
 		b.set_y(b_y, i, j, k);
@@ -236,8 +237,8 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		T b_z = T(0.0);
 		if(i < nx - 1 && j < ny - 1 && k < nz - 1 && k > 0)
 			for(int q = 0; q < num_lasers; q++) {
-				Vector3<T> r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3<T> b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
+				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
 				b_z += lasers[q].vec_local_to_global(b_vec_local)[2];
 			}
 		b.set_z(b_z, i, j, k);
@@ -287,7 +288,7 @@ void fdtd_update_e_gpu(VectorField<T> &e_data, const VectorField<T> &b_data, con
 }
 
 template <std::floating_point T>
-void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particles_data) noexcept {
+void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_gpu_view();
 	ParticlesView particles = particles_data.get_gpu_view();
 	int nx = j_data.num[0], ny = j_data.num[1], nz = j_data.num[2];
@@ -299,7 +300,7 @@ void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particle
 				(nz + threads.z - 1) / threads.z
 	);
 	
-	ez_deposit_current_gpu_kernel<<<blocks, threads>>>(J, particles);
+	ez_deposit_current_gpu_kernel<<<blocks, threads>>>(J, particles, dt);
 	CUDA_CHECK(cudaGetLastError());
 }
 
@@ -326,7 +327,7 @@ T total_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) n
 	
 	CUDA_CHECK(cudaMemcpy(&h_energy, d_energy, sizeof(T), cudaMemcpyDeviceToHost));
 	CUDA_CHECK(cudaFree(d_energy));
-	return h_energy * dV;
+	return h_energy * dV / (T(4.0) * pi<T>);
 }
 
 template <std::floating_point T>
@@ -373,7 +374,7 @@ void initialize_ebj_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorFi
 template void compute_lz_gpu<double>(ScalarField<double> &lz_data, const Particles<double> &particles) noexcept;
 template void fdtd_update_b_gpu<double>(VectorField<double> &b_data, const VectorField<double> &e_data, double dt) noexcept;
 template void fdtd_update_e_gpu<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
-template void ez_deposit_current_gpu<double>(VectorField<double> &j_data, const Particles<double> &particles_data) noexcept;
+template void ez_deposit_current_gpu<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template double total_energy_gpu<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
 template double divergence_e_gpu<double>(const VectorField<double> &e_data) noexcept;
 template void initialize_ebj_gpu<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const DeviceLasers<double> &lasers, double dt) noexcept;
@@ -381,7 +382,7 @@ template void initialize_ebj_gpu<double>(VectorField<double> &e_data, VectorFiel
 template void compute_lz_gpu<float>(ScalarField<float> &lz_data, const Particles<float> &particles) noexcept;
 template void fdtd_update_b_gpu<float>(VectorField<float> &b_data, const VectorField<float> &e_data, float dt) noexcept;
 template void fdtd_update_e_gpu<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
-template void ez_deposit_current_gpu<float>(VectorField<float> &j_data, const Particles<float> &particles_data) noexcept;
+template void ez_deposit_current_gpu<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template float total_energy_gpu(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
 template float divergence_e_gpu<float>(const VectorField<float> &e_data) noexcept;
 template void initialize_ebj_gpu<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, const DeviceLasers<float> &lasers, float dt) noexcept;
