@@ -20,14 +20,15 @@ void compute_lz(ScalarField<T> &lz_data, const Particles<T> &particles_data) noe
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
 				std::size_t idx = grid_idx(i, j, k, nx, ny, nz);
+				T w = particles.get_weight(idx);
 				Vector3 r_vec = particles.get_position(idx);
 				Vector3 u_vec = particles.get_velocity(idx);
 				T x = r_vec[0], y = r_vec[1];
 				T ux = u_vec[0], uy = u_vec[1];
 				
-				T lz_s = m_e<T> * (x * uy - y * ux);
+				T lz_c = w * m_e<T> * (x * uy - y * ux);
 				
-				lz.set_field(lz_s, idx);
+				lz.set_field(lz_c, idx);
 			}
 }
 
@@ -126,11 +127,12 @@ void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_da
 	
 	#pragma omp parallel for schedule(static)
 	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
-		T q_dt = e_0<T> / dt;
+		T w = particles.get_weight(idx);
 		Vector3 r_new = particles.get_position(idx);
 		Vector3 u_vec = particles.get_velocity(idx);
 		T gamma_half = particles.get_gamma(idx);
 		
+		T q_dt = w * e_0<T> / dt;
 		Vector3 dr = u_vec * (dt / gamma_half);
 		Vector3 r_old = r_new - dr;
 		

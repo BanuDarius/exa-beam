@@ -59,7 +59,7 @@ __device__ __host__ inline cuda::std::complex<T> lg_compute_u(const Laser<T> &la
 	
 	if(m == 0) {
 		amplitude = w0 / w_z * cuda::std::exp(- rho2 / w_z2);
-		phase = - k * rho2 / (T(2.0) * r_z) + psi_g;
+		phase = -k * rho2 / (T(2.0) * r_z) + psi_g;
 	} else if(cuda::std::abs(m) == 1) {
 		phi = lg_phi(x, y);
 		T m_t = static_cast<T>(m);
@@ -89,7 +89,7 @@ __device__ __host__ inline Vector3<T> lg_compute_e(const Laser<T> &laser, Vector
 	cuda::std::complex<T> phase(cuda::std::cos(chi), cuda::std::sin(chi));
 	u_pm *= E0 * phase * env(chi, tau);
 	
-	cuda::std::complex<T> field_term(T(1.0) / r_z, - T(2.0) / (k * w_z * w_z));
+	cuda::std::complex<T> field_term(T(1.0) / r_z, -T(2.0) / (k * w_z * w_z));
 	
 	cuda::std::complex<T> e_z = - field_term * (zeta_x * x + zeta_y * y);
 	
@@ -128,7 +128,7 @@ __device__ __host__ inline Vector3<T> lg_compute_b(const Laser<T> &laser, Vector
 	
 	cuda::std::complex<T> field_term(T(1.0) / r_z, - T(2.0) / (k * w_z * w_z));
 	
-	cuda::std::complex<T> b_z = - field_term * (zeta_x * y - zeta_y * x);
+	cuda::std::complex<T> b_z = -field_term * (zeta_x * y - zeta_y * x);
 	
 	if(cuda::std::abs(m) == 1) {
 		T rho2 = x * x + y * y;
@@ -142,7 +142,7 @@ __device__ __host__ inline Vector3<T> lg_compute_b(const Laser<T> &laser, Vector
 	}
 	
 	return {
-		- cuda::std::real(u_pm * zeta_y) / c<T>,
+		-cuda::std::real(u_pm * zeta_y) / c<T>,
 		cuda::std::real(u_pm * zeta_x) / c<T>,
 		cuda::std::real(u_pm * b_z) / c<T>
 	};

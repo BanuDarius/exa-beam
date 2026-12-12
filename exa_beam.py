@@ -18,6 +18,7 @@ substeps = 100
 num = [ 32, 32, 64 ]
 max_dim_mult = [ 3.0, 3.0, 6.0 ]
 
+n_e_cm3 = 1.0e19
 p = 0
 m = 1
 a0 = 0.1
@@ -36,7 +37,7 @@ zeta_x = [ 1.0, 0.0 ]
 zeta_y = [ 0.0, 0.0 ]
 
 if __name__ == "__main__":
-    sim_parameters = sim_init.SimParameters(tf, steps, substeps, num, max_dim_mult, use_gpu, use_floats, output_laser_fields)
+    sim_parameters = sim_init.SimParameters(tf, n_e_cm3, steps, substeps, num, max_dim_mult, use_gpu, use_floats, output_laser_fields)
     
     lasers = [
         sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, omega, tau, psi),

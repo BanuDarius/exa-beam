@@ -13,7 +13,7 @@
 
 template <std::floating_point T>
 void read_input_file(const std::string &parameters_filename, Parameters<T> &parameters) {
-	T tf;
+	T tf, n_e;
 	Vector3<T> max_dim_mult;
 	cuda::std::array<int, 3> num;
 	int i = 0, steps, substeps, laser_count, use_gpu, output_laser_fields;
@@ -48,12 +48,14 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 			if(input_param >> max_dim_mult[2]) i++;
 		} else if(current == "output_laser_fields") {
 			if(input_param >> output_laser_fields) i++;
+		} else if(current == "n_e") {
+			if(input_param >> n_e) i++;
 		}
 	}
 	if(i != input_file_count) {
 		std::fprintf(stderr, "INVALID INPUT FILE!\n"); std::exit(1);
 	}
-	parameters = Parameters(tf, num, steps, substeps, laser_count, max_dim_mult, static_cast<bool>(use_gpu), static_cast<bool>(output_laser_fields));
+	parameters = Parameters(tf, n_e, num, steps, substeps, laser_count, max_dim_mult, static_cast<bool>(use_gpu), static_cast<bool>(output_laser_fields));
 }
 
 template <std::floating_point T>

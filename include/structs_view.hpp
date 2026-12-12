@@ -15,7 +15,7 @@
 template <std::floating_point T>
 struct ParticlesView {
 	T *__restrict__ x, *__restrict__ y, *__restrict__ z;
-	T *__restrict__ ux, *__restrict__ uy, *__restrict__ uz, *__restrict__ gamma;
+	T *__restrict__ ux, *__restrict__ uy, *__restrict__ uz, *__restrict__ gamma, *__restrict__ w;
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max;
 	std::size_t particle_num;
@@ -25,6 +25,14 @@ struct ParticlesView {
 			return ptr_gamma[idx];
 		#else
 			return gamma[idx];
+		#endif
+	}
+	__device__ __host__ T get_weight(std::size_t idx) const noexcept {
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_w = std::assume_aligned<mem_align>(w);
+			return ptr_w[idx];
+		#else
+			return w[idx];
 		#endif
 	}
 	__device__ __host__ Vector3<T> get_position(std::size_t idx) const noexcept {
@@ -75,9 +83,9 @@ struct ParticlesView {
 			ux[idx] = u_vec[0]; uy[idx] = u_vec[1]; uz[idx] = u_vec[2];
 		#endif
 	}
-	ParticlesView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, T *__restrict__ ux_new, T *__restrict__ uy_new, T *__restrict__ uz_new, T *__restrict__ gamma_new,
+	ParticlesView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, T *__restrict__ ux_new, T *__restrict__ uy_new, T *__restrict__ uz_new, T *__restrict__ gamma_new, T *__restrict__ w_new,
 	cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, std::size_t particle_num_new)
-		: x(x_new), y(y_new), z(z_new), ux(ux_new), uy(uy_new), uz(uz_new), gamma(gamma_new), num(num_new), r_max(r_max_new), particle_num(particle_num_new) {}
+		: x(x_new), y(y_new), z(z_new), ux(ux_new), uy(uy_new), uz(uz_new), gamma(gamma_new), w(w_new), num(num_new), r_max(r_max_new), particle_num(particle_num_new) {}
 };
 
 template <std::floating_point T>
@@ -139,6 +147,17 @@ struct VectorFieldView {
 			return z[idx];
 		#endif
 	}
+	__device__ __host__ Vector3<T> get_vector(int i, int j, int k) const noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+		T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
+		T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
+		T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
+		return { ptr_x[idx], ptr_y[idx], ptr_z[idx] };
+		#else
+		return { x[idx], y[idx], z[idx] };
+		#endif
+	}
 	__device__ __host__ void set_x(T x_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
@@ -164,6 +183,17 @@ struct VectorFieldView {
 			ptr_z[idx] = z_new;
 		#else
 			z[idx] = z_new;
+		#endif
+	}
+	__device__ __host__ void set_vector(Vector3<T> vec, int i, int j, int k) noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+		T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
+		T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
+		T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
+		ptr_x[idx] = vec[0]; ptr_y[idx] = vec[1]; ptr_z[idx] = vec[2];
+		#else
+		x[idx] = vec[0]; y[idx] = vec[1]; z[idx] = vec[2];
 		#endif
 	}
 	__device__ __host__ void atomic_add_x(T x_new, int i, int j, int k) noexcept {
@@ -194,28 +224,6 @@ struct VectorFieldView {
 			ptr_z[idx] += z_new;
 		#else
 			atomicAdd(&z[idx], z_new);
-		#endif
-	}
-	__device__ __host__ Vector3<T> get_vector(int i, int j, int k) const noexcept {
-		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
-		#if !defined(__CUDA_ARCH__)
-			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
-			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
-			T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
-			return { ptr_x[idx], ptr_y[idx], ptr_z[idx] };
-		#else
-			return { x[idx], y[idx], z[idx] };
-		#endif
-	}
-	__device__ __host__ void set_vector(Vector3<T> vec, int i, int j, int k) noexcept {
-		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
-		#if !defined(__CUDA_ARCH__)
-			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
-			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
-			T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
-			ptr_x[idx] = vec[0]; ptr_y[idx] = vec[1]; ptr_z[idx] = vec[2];
-		#else
-			x[idx] = vec[0]; y[idx] = vec[1]; z[idx] = vec[2];
 		#endif
 	}
 	VectorFieldView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, Vector3<T> dx_new,

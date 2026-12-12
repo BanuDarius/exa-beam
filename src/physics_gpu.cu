@@ -14,12 +14,13 @@ __global__ void compute_lz_gpu_kernel(ScalarFieldView<T> lz, const ParticlesView
 	std::size_t grid_points = lz.field_size;
 	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
 	if(idx < grid_points) {
+		T w = particles.get_weight(idx);
 		Vector3 r_vec = particles.get_position(idx);
 		Vector3 u_vec = particles.get_velocity(idx);
 		T x = r_vec[0], y = r_vec[1];
 		T ux = u_vec[0], uy = u_vec[1];
 		
-		T lz_c = m_e<T> * (x * uy - y * ux);
+		T lz_c = w * m_e<T> * (x * uy - y * ux);
 		
 		lz.set_field(lz_c, idx);
 	}

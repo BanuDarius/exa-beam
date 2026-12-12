@@ -16,7 +16,7 @@
 #include "math_functions.hpp"
 
 constexpr int max_lasers = 16;
-constexpr int input_file_count = 12;
+constexpr int input_file_count = 13;
 constexpr int input_laser_count = 16;
 
 template <std::floating_point T> constexpr T m_e = T(1.0);
@@ -34,13 +34,13 @@ template <std::floating_point T> struct ComplexScalarField;
 
 template <std::floating_point T>
 struct Parameters {
-	T tf;
+	T tf, n_e;
 	cuda::std::array<int, 3> num;
 	int steps, substeps, laser_count;
 	Vector3<T> max_dim_mult;
 	bool use_gpu, output_laser_fields;
-	Parameters(T tf_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new, bool output_laser_fields_new)
-		: tf(tf_new), num(num_new), steps(steps_new), substeps(substeps_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new), output_laser_fields(output_laser_fields_new) {}
+	Parameters(T tf_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new, bool output_laser_fields_new)
+		: tf(tf_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new), output_laser_fields(output_laser_fields_new) {}
 	Parameters() noexcept = default;
 };
 
@@ -113,10 +113,16 @@ struct Particles {
 	Vector3<T> r_max;
 	bool use_gpu;
 	std::size_t particle_num;
-	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z, h_ux, h_uy, h_uz, h_gamma;
-	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z, d_ux, d_uy, d_uz, d_gamma;
-	Particles(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
+	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z, h_ux, h_uy, h_uz, h_gamma, h_w;
+	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z, d_ux, d_uy, d_uz, d_gamma, d_w;
+	Particles(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, T n_density, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
+		T ppc = T(1.0);
 		particle_num = num[0] * num[1] * num[2];
+		Vector3 dx = {
+			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
+			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
+			T(2.0) * r_max[2] / static_cast<T>(num[2] - 1)
+		};
 		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_z.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
@@ -124,6 +130,7 @@ struct Particles {
 		h_uy.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_uz.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_gamma.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
+		h_w.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		#pragma omp parallel for simd collapse(3) schedule(static)
 		for(int k = 0; k < num[2]; k++)
 			for(int j = 0; j < num[1]; j++)
@@ -134,14 +141,16 @@ struct Particles {
 					h_z[idx] = interpolate(-r_max[2], r_max[2], static_cast<T>(k), static_cast<T>(num[2]));
 					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
 					h_gamma[idx] = T(1.0);
+					h_w[idx] = n_density * dx[0] * dx[1] * dx[2] / ppc;
 				}
 		if(use_gpu) {
-			T *raw_d_x = nullptr, *raw_d_y = nullptr, *raw_d_z = nullptr;
+			T *raw_d_x = nullptr, *raw_d_y = nullptr, *raw_d_z = nullptr, *raw_d_w = nullptr;
 			T *raw_d_ux = nullptr, *raw_d_uy = nullptr, *raw_d_uz = nullptr, *raw_d_gamma = nullptr;
 			
 			CUDA_CHECK(cudaMalloc(&raw_d_x, particle_num * sizeof(T)));
 			CUDA_CHECK(cudaMalloc(&raw_d_y, particle_num * sizeof(T)));
 			CUDA_CHECK(cudaMalloc(&raw_d_z, particle_num * sizeof(T)));
+			CUDA_CHECK(cudaMalloc(&raw_d_w, particle_num * sizeof(T)));
 			CUDA_CHECK(cudaMalloc(&raw_d_ux, particle_num * sizeof(T)));
 			CUDA_CHECK(cudaMalloc(&raw_d_uy, particle_num * sizeof(T)));
 			CUDA_CHECK(cudaMalloc(&raw_d_uz, particle_num * sizeof(T)));
@@ -149,11 +158,12 @@ struct Particles {
 			
 			d_x.reset(raw_d_x); d_y.reset(raw_d_y); d_z.reset(raw_d_z);
 			d_ux.reset(raw_d_ux); d_uy.reset(raw_d_uy); d_uz.reset(raw_d_uz);
-			d_gamma.reset(raw_d_gamma);
+			d_gamma.reset(raw_d_gamma); d_w.reset(raw_d_w);
 			
 			CUDA_CHECK(cudaHostRegister(h_x.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
 			CUDA_CHECK(cudaHostRegister(h_y.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
 			CUDA_CHECK(cudaHostRegister(h_z.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
+			CUDA_CHECK(cudaHostRegister(h_w.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
 			CUDA_CHECK(cudaHostRegister(h_ux.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
 			CUDA_CHECK(cudaHostRegister(h_uy.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
 			CUDA_CHECK(cudaHostRegister(h_uz.get(), particle_num * sizeof(T), cudaHostRegisterDefault));
@@ -166,6 +176,7 @@ struct Particles {
 		CUDA_CHECK(cudaMemcpyAsync(d_x.get(), h_x.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
 		CUDA_CHECK(cudaMemcpyAsync(d_y.get(), h_y.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
 		CUDA_CHECK(cudaMemcpyAsync(d_z.get(), h_z.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
+		CUDA_CHECK(cudaMemcpyAsync(d_w.get(), h_w.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
 		CUDA_CHECK(cudaMemcpyAsync(d_ux.get(), h_ux.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
 		CUDA_CHECK(cudaMemcpyAsync(d_uy.get(), h_uy.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
 		CUDA_CHECK(cudaMemcpyAsync(d_uz.get(), h_uz.get(), particle_num * sizeof(T), cudaMemcpyHostToDevice, stream));
@@ -175,19 +186,20 @@ struct Particles {
 		CUDA_CHECK(cudaMemcpyAsync(h_x.get(), d_x.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 		CUDA_CHECK(cudaMemcpyAsync(h_y.get(), d_y.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 		CUDA_CHECK(cudaMemcpyAsync(h_z.get(), d_z.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
+		CUDA_CHECK(cudaMemcpyAsync(h_w.get(), d_w.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 		CUDA_CHECK(cudaMemcpyAsync(h_ux.get(), d_ux.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 		CUDA_CHECK(cudaMemcpyAsync(h_uy.get(), d_uy.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 		CUDA_CHECK(cudaMemcpyAsync(h_uz.get(), d_uz.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 		CUDA_CHECK(cudaMemcpyAsync(h_gamma.get(), d_gamma.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 	}
 	ParticlesView<T> get_cpu_view() const noexcept {
-		return ParticlesView<T>(h_x.get(), h_y.get(), h_z.get(), h_ux.get(), h_uy.get(), h_uz.get(), h_gamma.get(), num, r_max, particle_num);
+		return ParticlesView<T>(h_x.get(), h_y.get(), h_z.get(), h_ux.get(), h_uy.get(), h_uz.get(), h_gamma.get(), h_w.get(), num, r_max, particle_num);
 	}
 	ParticlesView<T> get_gpu_view() const noexcept {
-		return ParticlesView<T>(d_x.get(), d_y.get(), d_z.get(), d_ux.get(), d_uy.get(), d_uz.get(), d_gamma.get(), num, r_max, particle_num);
+		return ParticlesView<T>(d_x.get(), d_y.get(), d_z.get(), d_ux.get(), d_uy.get(), d_uz.get(), d_gamma.get(), d_w.get(), num, r_max, particle_num);
 	}
 	Particles(const Parameters<T> &parameters, const Laser<T> &laser)
-		: Particles(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
+		: Particles(parameters.num, parameters.max_dim_mult * laser.w0, parameters.n_e, parameters.use_gpu) {}
 	Particles(Particles &&other) noexcept = default;
 	Particles &operator=(Particles &&other) noexcept = default;
 	~Particles() = default;
