@@ -13,7 +13,7 @@ output_laser_fields = True
 
 steps = 4000
 substeps = 100
-num = [ 128, 128, 384 ]
+num = [ 128, 128, 512 ]
 max_dim_mult = [ 3.0, 3.0, 8.0 ]
 
 n_e_cm3 = 1.0e19
