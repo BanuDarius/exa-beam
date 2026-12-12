@@ -3,17 +3,17 @@
 
 #include <cuda_runtime.h>
 #include <cuda/std/array>
+#include <cuda/std/algorithm>
 
-#include "physics.hpp"
 #include "physics_gpu.hpp"
 #include "math_functions.hpp"
 #include "laguerre_gauss.hpp"
 
 template <std::floating_point T>
 __global__ void compute_lz_gpu_kernel(ScalarFieldView<T> lz, const ParticlesView<T> particles) {
-	std::size_t grid_points = lz.field_size;
+	std::size_t field_size = lz.field_size;
 	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
-	if(idx < grid_points) {
+	if(idx < field_size) {
 		T w = particles.get_weight(idx);
 		Vector3 r_vec = particles.get_position(idx);
 		Vector3 u_vec = particles.get_velocity(idx);
@@ -94,10 +94,71 @@ __global__ void fdtd_update_e_gpu_kernel(VectorFieldView<T> e, const VectorField
 
 template <std::floating_point T>
 __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const ParticlesView<T> particles, T dt) {
-	int i = blockIdx.x * blockDim.x + threadIdx.x;
-	int j = blockIdx.y * blockDim.y + threadIdx.y;
-	int k = blockIdx.z * blockDim.z + threadIdx.z;
-	//TODO...
+	T inv_dx = J.inv_dx[0], inv_dy = J.inv_dx[1], inv_dz = J.inv_dx[2];
+	T r_max_x = J.r_max[0], r_max_y = J.r_max[1], r_max_z = J.r_max[2];
+	
+	std::size_t particle_num = particles.particle_num;
+	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
+	if(idx < particle_num) {
+		T w = particles.get_weight(idx);
+		Vector3 r_new = particles.get_position(idx);
+		Vector3 u_vec = particles.get_velocity(idx);
+		T gamma_half = particles.get_gamma(idx);
+		
+		T q_dt = w * e_0<T> / dt;
+		Vector3 dr = u_vec * (dt / gamma_half);
+		Vector3 r_old = r_new - dr;
+		
+		Vector3<T> xi_old = {
+			(r_old[0] + r_max_x) * inv_dx,
+			(r_old[1] + r_max_y) * inv_dy,
+			(r_old[2] + r_max_z) * inv_dz
+		};
+		Vector3<T> xi_new = {
+			(r_new[0] + r_max_x) * inv_dx,
+			(r_new[1] + r_max_y) * inv_dy,
+			(r_new[2] + r_max_z) * inv_dz
+		};
+		
+		Vector3<T> index_old = {
+			cuda::std::floor(xi_old[0]),
+			cuda::std::floor(xi_old[1]),
+			cuda::std::floor(xi_old[2])
+		};
+		Vector3<T> index_new = {
+			cuda::std::floor(xi_new[0]),
+			cuda::std::floor(xi_new[1]),
+			cuda::std::floor(xi_new[2])
+		};
+		
+		Vector3<T> xi_relay = {
+			(index_old[0] == index_new[0]) ? xi_new[0] : cuda::std::max(index_old[0], index_new[0]),
+			(index_old[1] == index_new[1]) ? xi_new[1] : cuda::std::max(index_old[1], index_new[1]),
+			(index_old[2] == index_new[2]) ? xi_new[2] : cuda::std::max(index_old[2], index_new[2])
+		};
+		
+		Vector3<T> one = { T(1.0), T(1.0), T(1.0) };
+		
+		Vector3<T> S_old = one - (xi_old - index_old);
+		Vector3<T> S_old_relay = one - (xi_relay - index_old);
+		Vector3<T> dxi_old = xi_relay - xi_old;
+		
+		Vector3<T> S_new = one - (xi_new - index_new);
+		Vector3<T> S_new_relay = one - (xi_relay - index_new);
+		Vector3<T> dxi_new = xi_new - xi_relay;
+		
+		Mat2x2<T> Wx1{}, Wy1{}, Wz1{}, Jx1{}, Jy1{}, Jz1{};
+		ez_segment_w(Wx1, Wy1, Wz1, S_old, S_old_relay, dxi_old);
+		ez_segment_j(Jx1, Jy1, Jz1, Wx1, Wy1, Wz1, dxi_old, J.inv_dx, q_dt);
+		ez_sum_j(J, Jx1, Jy1, Jz1, index_old, dxi_old);
+		
+		if(index_old[0] != index_new[0] || index_old[1] != index_new[1] || index_old[2] != index_new[2]) {
+			Mat2x2<T> Wx2{}, Wy2{}, Wz2{}, Jx2{}, Jy2{}, Jz2{};
+			ez_segment_w(Wx2, Wy2, Wz2, S_new_relay, S_new, dxi_new);
+			ez_segment_j(Jx2, Jy2, Jz2, Wx2, Wy2, Wz2, dxi_new, J.inv_dx, q_dt);
+			ez_sum_j(J, Jx2, Jy2, Jz2, index_new, dxi_new);
+		}
+	}
 }
 
 template <std::floating_point T>
@@ -293,14 +354,13 @@ void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particle
 	VectorFieldView J = j_data.get_gpu_view();
 	ParticlesView particles = particles_data.get_gpu_view();
 	int nx = j_data.num[0], ny = j_data.num[1], nz = j_data.num[2];
+	std::size_t particle_num = particles_data.particle_num, field_size = j_data.field_size;
+	dim3 threads(threads_1d_nx);
+	dim3 blocks((particle_num + threads.x - 1) / threads.x);
 	
-	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
-	dim3 blocks(
-		(nx + threads.x - 1) / threads.x,
-				(ny + threads.y - 1) / threads.y,
-				(nz + threads.z - 1) / threads.z
-	);
-	
+	CUDA_CHECK(cudaMemsetAsync(J.x, 0, field_size * sizeof(T), cudaStreamDefault));
+	CUDA_CHECK(cudaMemsetAsync(J.y, 0, field_size * sizeof(T), cudaStreamDefault));
+	CUDA_CHECK(cudaMemsetAsync(J.z, 0, field_size * sizeof(T), cudaStreamDefault));
 	ez_deposit_current_gpu_kernel<<<blocks, threads>>>(J, particles, dt);
 	CUDA_CHECK(cudaGetLastError());
 }

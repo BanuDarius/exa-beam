@@ -61,10 +61,10 @@ struct Laser {
 		ex_prime = {
 			cuda::std::cos(theta) * cuda::std::cos(phi),
 			cuda::std::cos(theta) * cuda::std::sin(phi),
-			- cuda::std::sin(theta)
+			-cuda::std::sin(theta)
 		};
 		ey_prime = {
-			- cuda::std::sin(phi),
+			-cuda::std::sin(phi),
 			cuda::std::cos(phi),
 			T(0.0)
 		};

@@ -41,7 +41,7 @@ void hc_push_gpu(Particles<T> &particles_data, const VectorField<T> &e_data, con
 	dim3 threads(threads_1d_nx);
 	dim3 blocks((particle_num + threads.x - 1) / threads.x);
 	
-	ParticlesView<T> particles= particles_data.get_gpu_view();
+	ParticlesView<T> particles = particles_data.get_gpu_view();
 	VectorFieldView<T> e = e_data.get_gpu_view(), b = b_data.get_gpu_view();
 	hc_push_gpu_kernel<<<blocks, threads>>>(particles, e, b, dt);
 	CUDA_CHECK(cudaGetLastError());

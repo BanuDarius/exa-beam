@@ -7,26 +7,24 @@ import scripts.sim_init as sim_init
 import scripts.programs as programs
 import scripts.plot as plot
 
-c = 137.036
-
-use_gpu = False
+use_gpu = True
 use_floats = True
 output_laser_fields = True
 
 steps = 2000
 substeps = 100
-num = [ 32, 32, 64 ]
+num = [ 128, 128, 256 ]
 max_dim_mult = [ 3.0, 3.0, 6.0 ]
 
 n_e_cm3 = 1.0e19
 p = 0
 m = 1
-a0 = 0.1
+a0 = 0.02
 tau = 4.0
 omega = 0.057
 w0_mult = 6.0
 
-psi = 0.0
+psi = -1.7 * np.pi * max_dim_mult[2] * w0_mult
 tf = 3.0 * max_dim_mult[2] * w0_mult * 2.0 * np.pi / omega
 
 phi = np.radians(0.0)

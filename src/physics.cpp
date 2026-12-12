@@ -6,6 +6,7 @@
 #include <cuda/std/algorithm>
 
 #include "physics.hpp"
+#include "physics_gpu.hpp"
 #include "math_functions.hpp"
 #include "laguerre_gauss.hpp"
 
