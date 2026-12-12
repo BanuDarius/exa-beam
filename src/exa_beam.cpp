@@ -55,10 +55,10 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 				j_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				diagnostics[0] = total_energy_gpu(e_data, b_data);
-				diagnostics[1] = divergence_e_gpu(e_data);
+				diagnostics[1] = gauss_law_gpu(e_data);
 			} else {
 				diagnostics[0] = total_energy(e_data, b_data);
-				diagnostics[1] = divergence_e(e_data);
+				diagnostics[1] = gauss_law(e_data);
 			}
 			
 			output_diagnostics.write(reinterpret_cast<const char*>(diagnostics.data()), sizeof(float) * diagnostics.size());
