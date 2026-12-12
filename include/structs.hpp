@@ -10,6 +10,7 @@
 #include <cuda_runtime.h>
 #include <cuda/std/array>
 #include <cuda/std/complex>
+#include <cuda/std/algorithm>
 
 #include "cuda_extra.hpp"
 #include "structs_view.hpp"
@@ -141,7 +142,8 @@ struct Particles {
 					h_z[idx] = interpolate(-r_max[2], r_max[2], static_cast<T>(k), static_cast<T>(num[2]));
 					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
 					h_gamma[idx] = T(1.0);
-					h_w[idx] = n_density * dx[0] * dx[1] * dx[2] / ppc;
+					T p = cuda::std::clamp(T(1.0) + h_z[idx] * T(4.0) / r_max[2], T(0.0), T(1.0));
+					h_w[idx] = p * n_density * dx[0] * dx[1] * dx[2] / ppc;
 				}
 		if(use_gpu) {
 			T *raw_d_x = nullptr, *raw_d_y = nullptr, *raw_d_z = nullptr, *raw_d_w = nullptr;

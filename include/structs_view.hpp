@@ -19,7 +19,7 @@ struct ParticlesView {
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max;
 	std::size_t particle_num;
-	__device__ __host__ T get_gamma(std::size_t idx) const noexcept {
+	__device__ __host__ inline T get_gamma(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_gamma = std::assume_aligned<mem_align>(gamma);
 			return ptr_gamma[idx];
@@ -27,7 +27,7 @@ struct ParticlesView {
 			return gamma[idx];
 		#endif
 	}
-	__device__ __host__ T get_weight(std::size_t idx) const noexcept {
+	__device__ __host__ inline T get_weight(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_w = std::assume_aligned<mem_align>(w);
 			return ptr_w[idx];
@@ -35,7 +35,7 @@ struct ParticlesView {
 			return w[idx];
 		#endif
 	}
-	__device__ __host__ Vector3<T> get_position(std::size_t idx) const noexcept {
+	__device__ __host__ inline Vector3<T> get_position(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
 			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
@@ -45,7 +45,7 @@ struct ParticlesView {
 			return { x[idx], y[idx], z[idx] };
 		#endif
 	}
-	__device__ __host__ Vector3<T> get_velocity(std::size_t idx) const noexcept {
+	__device__ __host__ inline Vector3<T> get_velocity(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_ux = std::assume_aligned<mem_align>(ux);
 			T *__restrict__ ptr_uy = std::assume_aligned<mem_align>(uy);
@@ -55,7 +55,7 @@ struct ParticlesView {
 			return { ux[idx], uy[idx], uz[idx] };
 		#endif
 	}
-	__device__ __host__ void set_gamma(T gamma_v, std::size_t idx) noexcept {
+	__device__ __host__ inline void set_gamma(T gamma_v, std::size_t idx) noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_gamma = std::assume_aligned<mem_align>(gamma);
 			ptr_gamma[idx] = gamma_v;
@@ -63,7 +63,7 @@ struct ParticlesView {
 			gamma[idx] = gamma_v;
 		#endif
 	}
-	__device__ __host__ void set_position(const Vector3<T> r_vec, std::size_t idx) noexcept {
+	__device__ __host__ inline void set_position(const Vector3<T> r_vec, std::size_t idx) noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
 			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
@@ -73,7 +73,7 @@ struct ParticlesView {
 			x[idx] = r_vec[0]; y[idx] = r_vec[1]; z[idx] = r_vec[2];
 		#endif
 	}
-	__device__ __host__ void set_velocity(const Vector3<T> u_vec, std::size_t idx) noexcept {
+	__device__ __host__ inline void set_velocity(const Vector3<T> u_vec, std::size_t idx) noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_ux = std::assume_aligned<mem_align>(ux);
 			T *__restrict__ ptr_uy = std::assume_aligned<mem_align>(uy);
@@ -94,7 +94,7 @@ struct ScalarFieldView {
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max;
 	std::size_t field_size;
-	__device__ __host__ T get_field(std::size_t idx) const noexcept {
+	__device__ __host__ inline T get_field(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_v = std::assume_aligned<mem_align>(v);
 			return ptr_v[idx];
@@ -102,7 +102,7 @@ struct ScalarFieldView {
 			return v[idx];
 		#endif
 	}
-	__device__ __host__ void set_field(T v_new, std::size_t idx) noexcept {
+	__device__ __host__ inline void set_field(T v_new, std::size_t idx) noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_v = std::assume_aligned<mem_align>(v);
 			ptr_v[idx] = v_new;
@@ -120,7 +120,7 @@ struct VectorFieldView {
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max, dx, inv_dx;
 	std::size_t field_size;
-	__device__ __host__ T get_x(int i, int j, int k) const noexcept {
+	__device__ __host__ inline T get_x(int i, int j, int k) const noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
@@ -129,7 +129,7 @@ struct VectorFieldView {
 			return x[idx];
 		#endif
 	}
-	__device__ __host__ T get_y(int i, int j, int k) const noexcept {
+	__device__ __host__ inline T get_y(int i, int j, int k) const noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
@@ -138,7 +138,7 @@ struct VectorFieldView {
 			return y[idx];
 		#endif
 	}
-	__device__ __host__ T get_z(int i, int j, int k) const noexcept {
+	__device__ __host__ inline T get_z(int i, int j, int k) const noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
@@ -147,7 +147,7 @@ struct VectorFieldView {
 			return z[idx];
 		#endif
 	}
-	__device__ __host__ Vector3<T> get_vector(int i, int j, int k) const noexcept {
+	__device__ __host__ inline Vector3<T> get_vector(int i, int j, int k) const noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 		T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
@@ -158,7 +158,7 @@ struct VectorFieldView {
 		return { x[idx], y[idx], z[idx] };
 		#endif
 	}
-	__device__ __host__ void set_x(T x_new, int i, int j, int k) noexcept {
+	__device__ __host__ inline void set_x(T x_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
@@ -167,7 +167,7 @@ struct VectorFieldView {
 			x[idx] = x_new;
 		#endif
 	}
-	__device__ __host__ void set_y(T y_new, int i, int j, int k) noexcept {
+	__device__ __host__ inline void set_y(T y_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
@@ -176,7 +176,7 @@ struct VectorFieldView {
 			y[idx] = y_new;
 		#endif
 	}
-	__device__ __host__ void set_z(T z_new, int i, int j, int k) noexcept {
+	__device__ __host__ inline void set_z(T z_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);
@@ -185,7 +185,7 @@ struct VectorFieldView {
 			z[idx] = z_new;
 		#endif
 	}
-	__device__ __host__ void set_vector(Vector3<T> vec, int i, int j, int k) noexcept {
+	__device__ __host__ inline void set_vector(Vector3<T> vec, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 		T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
@@ -196,7 +196,7 @@ struct VectorFieldView {
 		x[idx] = vec[0]; y[idx] = vec[1]; z[idx] = vec[2];
 		#endif
 	}
-	__device__ __host__ void atomic_add_x(T x_new, int i, int j, int k) noexcept {
+	__device__ __host__ inline void atomic_add_x(T x_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);
@@ -206,7 +206,7 @@ struct VectorFieldView {
 			atomicAdd(&x[idx], x_new);
 		#endif
 	}
-	__device__ __host__ void atomic_add_y(T y_new, int i, int j, int k) noexcept {
+	__device__ __host__ inline void atomic_add_y(T y_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_y = std::assume_aligned<mem_align>(y);
@@ -216,7 +216,7 @@ struct VectorFieldView {
 			atomicAdd(&y[idx], y_new);
 		#endif
 	}
-	__device__ __host__ void atomic_add_z(T z_new, int i, int j, int k) noexcept {
+	__device__ __host__ inline void atomic_add_z(T z_new, int i, int j, int k) noexcept {
 		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_z = std::assume_aligned<mem_align>(z);

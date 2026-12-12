@@ -7,6 +7,8 @@ template <std::floating_point T>
 __global__ void hc_push_gpu_kernel(ParticlesView<T> particles, const VectorFieldView<T> e, const VectorFieldView<T> b, T dt) {
 	std::size_t idx = blockDim.x * blockIdx.x + threadIdx.x;
 	if(idx < particles.particle_num) {
+		T w = particles.get_weight(idx);
+		if(w == T(0.0)) return;
 		Vector3<T> r_vec = particles.get_position(idx);
 		Vector3<T> u_vec = particles.get_velocity(idx);
 		

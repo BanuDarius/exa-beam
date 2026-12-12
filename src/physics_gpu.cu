@@ -101,6 +101,7 @@ __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const Partic
 	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
 	if(idx < particle_num) {
 		T w = particles.get_weight(idx);
+		if(w == T(0.0)) return;
 		Vector3 r_new = particles.get_position(idx);
 		Vector3 u_vec = particles.get_velocity(idx);
 		T gamma_half = particles.get_gamma(idx);
