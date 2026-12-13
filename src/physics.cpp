@@ -207,8 +207,9 @@ T total_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexc
 }
 
 template <std::floating_point T>
-T gauss_law(const VectorField<T> &e_data) noexcept {
+T gauss_law(const VectorField<T> &e_data, const ScalarField<T> &rho_data) noexcept {
 	VectorFieldView e = e_data.get_cpu_view();
+	ScalarFieldView rho = rho_data.get_cpu_view();
 	
 	T divergence = T(0.0);
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
@@ -316,7 +317,7 @@ template void fdtd_update_b<double>(VectorField<double> &b_data, const VectorFie
 template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
 template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template double total_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
-template double gauss_law<double>(const VectorField<double> &e_data) noexcept;
+template double gauss_law<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data) noexcept;
 template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
 
 template void compute_lz<float>(ScalarField<float> &lz_field, const Particles<float> &particles) noexcept;
@@ -324,5 +325,5 @@ template void fdtd_update_b<float>(VectorField<float> &b_data, const VectorField
 template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
 template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template float total_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
-template float gauss_law<float>(const VectorField<float> &e_data) noexcept;
+template float gauss_law<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data) noexcept;
 template void initialize_ebj<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, std::span<const Laser<float>> lasers, float dt) noexcept;

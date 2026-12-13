@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 #include "vtk_output.hpp"
-#include "structs.hpp"
 
 #include <cuda_runtime.h>
 #include <cuda/std/array>

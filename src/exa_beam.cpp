@@ -10,6 +10,7 @@
 #include <concepts>
 
 #include "init.hpp"
+#include "scatter.hpp"
 #include "structs.hpp"
 #include "physics.hpp"
 #include "vtk_output.hpp"
@@ -29,7 +30,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	
 	DeviceLasers<T> device_lasers(lasers);
 	Particles<T> particles_data(parameters, lasers.front());
-	ScalarField<T> lz_data(parameters, lasers.front());
+	ScalarField<T> lz_data(parameters, lasers.front()), rho_data(parameters, lasers.front());
 	VectorField<T> e_data(parameters, lasers.front()), b_data(parameters, lasers.front()), j_data(parameters, lasers.front());
 	DataVTK vtk_fields(e_data), vtk_particles(particles_data);
 	
@@ -55,10 +56,11 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 				j_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				diagnostics[0] = total_energy_gpu(e_data, b_data);
-				diagnostics[1] = gauss_law_gpu(e_data);
+				diagnostics[1] = gauss_law_gpu(e_data, rho_data);
 			} else {
+				cic_scatter_density(rho_data, particles_data);
 				diagnostics[0] = total_energy(e_data, b_data);
-				diagnostics[1] = gauss_law(e_data);
+				diagnostics[1] = gauss_law(e_data, rho_data);
 			}
 			
 			output_diagnostics.write(reinterpret_cast<const char*>(diagnostics.data()), sizeof(float) * diagnostics.size());

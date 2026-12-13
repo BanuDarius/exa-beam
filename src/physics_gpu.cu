@@ -192,7 +192,7 @@ __global__ void total_energy_gpu_kernel(const VectorFieldView<T> e, const Vector
 }
 
 template <std::floating_point T>
-__global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, T *d_divergence) {
+__global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFieldView<T> &rho_data, T *d_divergence) {
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	T inv_dx = e.inv_dx[0], inv_dy = e.inv_dx[1], inv_dz = e.inv_dx[2];
 	extern __shared__ char shared_memory[];
@@ -393,8 +393,9 @@ T total_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) n
 }
 
 template <std::floating_point T>
-T gauss_law_gpu(const VectorField<T> &e_data) noexcept {
+T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data) noexcept {
 	VectorFieldView e = e_data.get_gpu_view();
+	ScalarFieldView rho = rho_data.get_gpu_view();
 	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
 	
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
@@ -409,7 +410,7 @@ T gauss_law_gpu(const VectorField<T> &e_data) noexcept {
 	CUDA_CHECK(cudaMalloc(&d_divergence, sizeof(T)));
 	CUDA_CHECK(cudaMemset(d_divergence, 0, sizeof(T)));
 	
-	gauss_law_gpu_kernel<<<blocks, threads, shared_memory>>>(e, d_divergence);
+	gauss_law_gpu_kernel<<<blocks, threads, shared_memory>>>(e, rho, d_divergence);
 	CUDA_CHECK(cudaGetLastError());
 	
 	CUDA_CHECK(cudaMemcpy(&h_divergence, d_divergence, sizeof(T), cudaMemcpyDeviceToHost));
@@ -438,7 +439,7 @@ template void fdtd_update_b_gpu<double>(VectorField<double> &b_data, const Vecto
 template void fdtd_update_e_gpu<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
 template void ez_deposit_current_gpu<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template double total_energy_gpu<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
-template double gauss_law_gpu<double>(const VectorField<double> &e_data) noexcept;
+template double gauss_law_gpu<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data) noexcept;
 template void initialize_ebj_gpu<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const DeviceLasers<double> &lasers, double dt) noexcept;
 
 template void compute_lz_gpu<float>(ScalarField<float> &lz_data, const Particles<float> &particles) noexcept;
@@ -446,5 +447,5 @@ template void fdtd_update_b_gpu<float>(VectorField<float> &b_data, const VectorF
 template void fdtd_update_e_gpu<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
 template void ez_deposit_current_gpu<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template float total_energy_gpu(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
-template float gauss_law_gpu<float>(const VectorField<float> &e_data) noexcept;
+template float gauss_law_gpu<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data) noexcept;
 template void initialize_ebj_gpu<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, const DeviceLasers<float> &lasers, float dt) noexcept;
