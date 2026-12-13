@@ -110,6 +110,16 @@ struct ScalarFieldView {
 			v[idx] = v_new;
 		#endif
 	}
+	__device__ __host__ inline void atomic_add(T v_new, int i, int j, int k) noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_v = std::assume_aligned<mem_align>(v);
+			#pragma omp atomic update
+			ptr_v[idx] += v_new;
+		#else
+			atomicAdd(&v[idx], v_new);
+		#endif
+	}
 	ScalarFieldView(T *__restrict__ v_new, cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, std::size_t field_size_new)
 		: v(v_new), num(num_new), r_max(r_max_new), field_size(field_size_new) {}
 };

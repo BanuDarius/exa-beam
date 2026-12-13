@@ -21,11 +21,6 @@ __device__ __host__ constexpr std::size_t grid_idx(int i, int j, int k, int nx, 
 }
 
 template <std::floating_point T>
-__device__ __host__ inline T interpolate(T min, T max, T i, T n) noexcept {
-	return min + (max - min) * i / n;
-}
-
-template <std::floating_point T>
 __device__ __host__ inline T dot(Vector3<T> a, Vector3<T> b) noexcept {
 	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
