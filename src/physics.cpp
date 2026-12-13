@@ -6,9 +6,9 @@
 #include <cuda/std/algorithm>
 
 #include "physics.hpp"
-#include "physics_gpu.hpp"
 #include "math_functions.hpp"
 #include "laguerre_gauss.hpp"
+#include "esirkepov_zigzag.hpp"
 
 template <std::floating_point T>
 void compute_lz(ScalarField<T> &lz_data, const Particles<T> &particles_data) noexcept {
