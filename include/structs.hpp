@@ -212,8 +212,8 @@ template <std::floating_point T>
 struct ScalarField {
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max, inv_dx, dx;
-	bool use_gpu;
 	std::size_t field_size;
+	bool use_gpu;
 	std::unique_ptr<T[], HostMemory<T>> h_v;
 	std::unique_ptr<T[], DeviceMemory<T>> d_v;
 	ScalarField(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
@@ -281,8 +281,8 @@ template <std::floating_point T>
 struct VectorField {
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max, inv_dx, dx;
-	bool use_gpu;
 	std::size_t field_size;
+	bool use_gpu;
 	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z;
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z;
 	VectorField(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {

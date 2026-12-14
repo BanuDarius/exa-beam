@@ -8,6 +8,6 @@
 
 #include "structs.hpp"
 
-template <std::floating_point T> void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles) noexcept;
+template <std::floating_point T> void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles_data) noexcept;
 
 #endif

@@ -66,4 +66,9 @@ __device__ __host__ inline Vector3<T> operator*(Vector3<T> a, T b) noexcept {
 	return { a[0] * b, a[1] * b, a[2] * b };
 }
 
+template <std::floating_point T>
+__device__ __host__ inline Vector3<T> operator*(Vector3<T> a, Vector3<T> b) noexcept {
+	return { a[0] * b[0], a[1] * b[1], a[2] * b[2] };
+}
+
 #endif
