@@ -244,14 +244,14 @@ T total_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexc
 }
 
 template <std::floating_point T>
-T gauss_law(const VectorField<T> &e_data, const ScalarField<T> &rho_data) noexcept {
+T gauss_law(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const ScalarField<T> &rho0_data) noexcept {
 	VectorFieldView e = e_data.get_cpu_view();
-	ScalarFieldView rho = rho_data.get_cpu_view();
+	ScalarFieldView rho = rho_data.get_cpu_view(), rho0 = rho0_data.get_cpu_view();
 	
-	T divergence = T(0.0);
+	T sum = T(0.0);
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
 	T inv_dx = e.inv_dx[0], inv_dy = e.inv_dx[1], inv_dz = e.inv_dx[2];
-	#pragma omp parallel for simd collapse(3) schedule(static) reduction(+:divergence)
+	#pragma omp parallel for simd collapse(3) schedule(static) reduction(+:sum)
 	for(int k = 1; k < nz - 1; k++)
 		for(int j = 1; j < ny - 1; j++)
 			for(int i = 1; i < nx - 1; i++) {
@@ -264,9 +264,11 @@ T gauss_law(const VectorField<T> &e_data, const ScalarField<T> &rho_data) noexce
 				T dzEz = inv_dz * (e_z - e.get_z(i, j, k - 1));
 				
 				T divE = dxEx + dyEy + dzEz;
-				divergence += divE * divE;
+				T rho_c = T(4.0) * pi<T> * (rho.get_field(i, j, k) - rho0.get_field(i, j, k));
+				T diff = divE - rho_c;
+				sum += diff * diff;
 			}
-	return cuda::std::sqrt(divergence / static_cast<T>(num_points));
+	return cuda::std::sqrt(sum / static_cast<T>(num_points));
 }
 
 template <std::floating_point T>
@@ -355,7 +357,7 @@ template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorFie
 template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density<double>(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double total_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
-template double gauss_law<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data) noexcept;
+template double gauss_law<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data, const ScalarField<double> &rho0_data) noexcept;
 template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
 
 template void compute_lz<float>(ScalarField<float> &lz_field, const Particles<float> &particles) noexcept;
@@ -364,5 +366,5 @@ template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField
 template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density<float>(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float total_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
-template float gauss_law<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data) noexcept;
+template float gauss_law<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data, const ScalarField<float> &rho0_data) noexcept;
 template void initialize_ebj<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, std::span<const Laser<float>> lasers, float dt) noexcept;

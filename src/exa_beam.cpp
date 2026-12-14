@@ -29,12 +29,17 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	
 	DeviceLasers<T> device_lasers(lasers);
 	Particles<T> particles_data(parameters, lasers.front());
-	ScalarField<T> lz_data(parameters, lasers.front()), rho_data(parameters, lasers.front());
 	VectorField<T> e_data(parameters, lasers.front()), b_data(parameters, lasers.front()), j_data(parameters, lasers.front());
+	ScalarField<T> lz_data(parameters, lasers.front()), rho_data(parameters, lasers.front()), rho0_data(parameters, lasers.front());
 	DataVTK vtk_fields(e_data), vtk_particles(particles_data);
 	
-	if(use_gpu) initialize_ebj_gpu(e_data, b_data, j_data, device_lasers, dt);
-	else initialize_ebj(e_data, b_data, j_data, lasers, dt);
+	if(use_gpu) {
+		initialize_ebj_gpu(e_data, b_data, j_data, device_lasers, dt);
+		cic_scatter_density_gpu(rho0_data, particles_data);
+	} else {
+		initialize_ebj(e_data, b_data, j_data, lasers, dt);
+		cic_scatter_density(rho0_data, particles_data);
+	}
 	
 	for(int step = 0; step < steps; step++) {
 		if(use_gpu) {
@@ -50,16 +55,17 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 		}
 		if(step % substeps == 0) {
 			if(use_gpu) {
+				cic_scatter_density_gpu(rho_data, particles_data);
 				e_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				b_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				j_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				diagnostics[0] = total_energy_gpu(e_data, b_data);
-				diagnostics[1] = gauss_law_gpu(e_data, rho_data);
+				diagnostics[1] = gauss_law_gpu(e_data, rho_data, rho0_data);
 			} else {
 				cic_scatter_density(rho_data, particles_data);
 				diagnostics[0] = total_energy(e_data, b_data);
-				diagnostics[1] = gauss_law(e_data, rho_data);
+				diagnostics[1] = gauss_law(e_data, rho_data, rho0_data);
 			}
 			
 			output_diagnostics.write(reinterpret_cast<const char*>(diagnostics.data()), sizeof(float) * diagnostics.size());

@@ -148,6 +148,54 @@ __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const Partic
 }
 
 template <std::floating_point T>
+__global__ void cic_scatter_density_gpu_kernel(ScalarFieldView<T> rho, const ParticlesView<T> particles) {
+	int nx = rho.num[0], ny = rho.num[1], nz = rho.num[2];
+	T qdV = e_0<T> * rho.inv_dx[0] * rho.inv_dx[1] * rho.inv_dx[2];
+	
+	std::size_t particle_num = particles.particle_num;
+	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
+	if(idx < particle_num) {
+		T w = particles.get_weight(idx);
+		Vector3<T> r_vec = particles.get_position(idx);
+		
+		Vector3<T> xi = (r_vec + rho.r_max) * rho.inv_dx;
+		Vector3<T> base_index = { cuda::std::floor(xi[0]), cuda::std::floor(xi[1]), cuda::std::floor(xi[2]) };
+		if(base_index[0] < T(0.0) || base_index[0] >= static_cast<T>(nx - 1)
+			|| base_index[1] < T(0.0) || base_index[1] >= static_cast<T>(ny - 1)
+			|| base_index[2] < T(0.0) || base_index[2] >= static_cast<T>(nz - 1) || w == T(0.0)) return;
+		Vector3<T> delta = xi - base_index;
+		
+		Vector3<T> one = { T(1.0), T(1.0), T(1.0) };
+		Vector3<T> w0 = one - delta;
+		Vector3<T> w1 = delta;
+		
+		T f00 = w0[1] * w0[2];
+		T f10 = w1[1] * w0[2];
+		T f01 = w0[1] * w1[2];
+		T f11 = w1[1] * w1[2];
+		
+		T rho_w = w * qdV;
+		T w000 = rho_w * w0[0] * f00, w001 = rho_w * w0[0] * f01;
+		T w010 = rho_w * w0[0] * f10, w011 = rho_w * w0[0] * f11;
+		T w100 = rho_w * w1[0] * f00, w101 = rho_w * w1[0] * f01;
+		T w110 = rho_w * w1[0] * f10, w111 = rho_w * w1[0] * f11;
+		
+		int i0 = static_cast<int>(base_index[0]);
+		int j0 = static_cast<int>(base_index[1]);
+		int k0 = static_cast<int>(base_index[2]);
+		
+		rho.atomic_add(w000, i0, j0, k0);
+		rho.atomic_add(w100, i0 + 1, j0, k0);
+		rho.atomic_add(w010, i0, j0 + 1, k0);
+		rho.atomic_add(w110, i0 + 1, j0 + 1, k0);
+		rho.atomic_add(w001, i0, j0, k0 + 1);
+		rho.atomic_add(w101, i0 + 1, j0, k0 + 1);
+		rho.atomic_add(w011, i0, j0 + 1, k0 + 1);
+		rho.atomic_add(w111, i0 + 1, j0 + 1, k0 + 1);
+	}
+}
+
+template <std::floating_point T>
 __global__ void total_energy_gpu_kernel(const VectorFieldView<T> e, const VectorFieldView<T> b, T *d_energy) {
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	extern __shared__ char shared_memory[];
@@ -177,11 +225,11 @@ __global__ void total_energy_gpu_kernel(const VectorFieldView<T> e, const Vector
 }
 
 template <std::floating_point T>
-__global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFieldView<T> &rho_data, T *d_divergence) {
+__global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFieldView<T> rho, const ScalarFieldView<T> rho0, T *d_sum) {
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	T inv_dx = e.inv_dx[0], inv_dy = e.inv_dx[1], inv_dz = e.inv_dx[2];
 	extern __shared__ char shared_memory[];
-	T *shared_divergence = reinterpret_cast<T*>(shared_memory);
+	T *shared_sum = reinterpret_cast<T*>(shared_memory);
 	
 	int i = blockIdx.x * blockDim.x + threadIdx.x;
 	int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -189,7 +237,7 @@ __global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFie
 	int block_size = blockDim.x * blockDim.y * blockDim.z;
 	int local_idx = grid_idx(threadIdx.x, threadIdx.y, threadIdx.z, blockDim.x, blockDim.y, blockDim.z);
 	
-	T divergence = T(0.0);
+	T sum = T(0.0);
 	if(i < nx - 1 && i > 0 && j < ny - 1 && j > 0 && k < nz - 1 && k > 0) {
 		T e_x = e.get_x(i, j, k);
 		T e_y = e.get_y(i, j, k);
@@ -200,18 +248,20 @@ __global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFie
 		T dzEz = inv_dz * (e_z - e.get_z(i, j, k - 1));
 		
 		T divE = dxEx + dyEy + dzEz;
-		divergence += divE * divE;
+		T rho_c = T(4.0) * pi<T> * (rho.get_field(i, j, k) - rho0.get_field(i, j, k));
+		T diff = divE - rho_c;
+		sum += diff * diff;
 	}
-	shared_divergence[local_idx] = divergence;
+	shared_sum[local_idx] = sum;
 	__syncthreads();
 	
 	for(int iter_idx = block_size / 2; iter_idx > 0; iter_idx /= 2) {
-		if(local_idx < iter_idx) shared_divergence[local_idx] += shared_divergence[local_idx + iter_idx];
+		if(local_idx < iter_idx) shared_sum[local_idx] += shared_sum[local_idx + iter_idx];
 		__syncthreads();
 	}
 	
 	if(local_idx == 0)
-		atomicAdd(d_divergence, shared_divergence[0]);
+		atomicAdd(d_sum, shared_sum[0]);
 }
 
 template <std::floating_point T>
@@ -339,8 +389,7 @@ template <std::floating_point T>
 void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_gpu_view();
 	ParticlesView particles = particles_data.get_gpu_view();
-	int nx = j_data.num[0], ny = j_data.num[1], nz = j_data.num[2];
-	std::size_t particle_num = particles_data.particle_num, field_size = j_data.field_size;
+	std::size_t particle_num = particles.particle_num, field_size = J.field_size;
 	dim3 threads(threads_1d_nx);
 	dim3 blocks((particle_num + threads.x - 1) / threads.x);
 	
@@ -348,6 +397,19 @@ void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particle
 	CUDA_CHECK(cudaMemsetAsync(J.y, 0, field_size * sizeof(T), cudaStreamDefault));
 	CUDA_CHECK(cudaMemsetAsync(J.z, 0, field_size * sizeof(T), cudaStreamDefault));
 	ez_deposit_current_gpu_kernel<<<blocks, threads>>>(J, particles, dt);
+	CUDA_CHECK(cudaGetLastError());
+}
+
+template <std::floating_point T>
+void cic_scatter_density_gpu(ScalarField<T> &rho_data, const Particles<T> &particles_data) noexcept {
+	ScalarFieldView rho = rho_data.get_gpu_view();
+	ParticlesView particles = particles_data.get_gpu_view();
+	std::size_t particle_num = particles.particle_num, field_size = rho.field_size;
+	dim3 threads(threads_1d_nx);
+	dim3 blocks((particle_num + threads.x - 1) / threads.x);
+	
+	CUDA_CHECK(cudaMemsetAsync(rho.v, 0, field_size * sizeof(T), cudaStreamDefault));
+	cic_scatter_density_gpu_kernel<<<blocks, threads>>>(rho, particles);
 	CUDA_CHECK(cudaGetLastError());
 }
 
@@ -378,9 +440,9 @@ T total_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) n
 }
 
 template <std::floating_point T>
-T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data) noexcept {
+T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const ScalarField<T> &rho0_data) noexcept {
 	VectorFieldView e = e_data.get_gpu_view();
-	ScalarFieldView rho = rho_data.get_gpu_view();
+	ScalarFieldView rho = rho_data.get_gpu_view(), rho0 = rho0_data.get_gpu_view();
 	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
 	
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
@@ -391,16 +453,16 @@ T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data) no
 		(nz + threads.z - 1) / threads.z
 	);
 	
-	T *d_divergence, h_divergence;
-	CUDA_CHECK(cudaMalloc(&d_divergence, sizeof(T)));
-	CUDA_CHECK(cudaMemset(d_divergence, 0, sizeof(T)));
+	T *d_sum, h_sum;
+	CUDA_CHECK(cudaMalloc(&d_sum, sizeof(T)));
+	CUDA_CHECK(cudaMemset(d_sum, 0, sizeof(T)));
 	
-	gauss_law_gpu_kernel<<<blocks, threads, shared_memory>>>(e, rho, d_divergence);
+	gauss_law_gpu_kernel<<<blocks, threads, shared_memory>>>(e, rho, rho0, d_sum);
 	CUDA_CHECK(cudaGetLastError());
 	
-	CUDA_CHECK(cudaMemcpy(&h_divergence, d_divergence, sizeof(T), cudaMemcpyDeviceToHost));
-	CUDA_CHECK(cudaFree(d_divergence));
-	return cuda::std::sqrt(h_divergence / static_cast<T>(num_points));
+	CUDA_CHECK(cudaMemcpy(&h_sum, d_sum, sizeof(T), cudaMemcpyDeviceToHost));
+	CUDA_CHECK(cudaFree(d_sum));
+	return cuda::std::sqrt(h_sum / static_cast<T>(num_points));
 }
 
 template <std::floating_point T>
@@ -423,14 +485,16 @@ template void compute_lz_gpu<double>(ScalarField<double> &lz_data, const Particl
 template void fdtd_update_b_gpu<double>(VectorField<double> &b_data, const VectorField<double> &e_data, double dt) noexcept;
 template void fdtd_update_e_gpu<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
 template void ez_deposit_current_gpu<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
+template void cic_scatter_density_gpu<double>(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double total_energy_gpu<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
-template double gauss_law_gpu<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data) noexcept;
+template double gauss_law_gpu<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data, const ScalarField<double> &rho0_data) noexcept;
 template void initialize_ebj_gpu<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const DeviceLasers<double> &lasers, double dt) noexcept;
 
 template void compute_lz_gpu<float>(ScalarField<float> &lz_data, const Particles<float> &particles) noexcept;
 template void fdtd_update_b_gpu<float>(VectorField<float> &b_data, const VectorField<float> &e_data, float dt) noexcept;
 template void fdtd_update_e_gpu<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
 template void ez_deposit_current_gpu<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
+template void cic_scatter_density_gpu<float>(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float total_energy_gpu(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
-template float gauss_law_gpu<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data) noexcept;
+template float gauss_law_gpu<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data, const ScalarField<float> &rho0_data) noexcept;
 template void initialize_ebj_gpu<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, const DeviceLasers<float> &lasers, float dt) noexcept;
