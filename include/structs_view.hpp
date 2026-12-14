@@ -92,14 +92,32 @@ template <std::floating_point T>
 struct ScalarFieldView {
 	T *__restrict__ v;
 	cuda::std::array<int, 3> num;
-	Vector3<T> r_max;
+	Vector3<T> r_max, dx, inv_dx;;
 	std::size_t field_size;
+	__device__ __host__ inline T get_field(int i, int j, int k) const noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_v = std::assume_aligned<mem_align>(v);
+			return ptr_v[idx];
+		#else
+			return v[idx];
+		#endif
+	}
 	__device__ __host__ inline T get_field(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_v = std::assume_aligned<mem_align>(v);
 			return ptr_v[idx];
 		#else
 			return v[idx];
+		#endif
+	}
+	__device__ __host__ inline void set_field(T v_new, int i, int j, int k) noexcept {
+		std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_v = std::assume_aligned<mem_align>(v);
+			ptr_v[idx] = v_new;
+		#else
+			v[idx] = v_new;
 		#endif
 	}
 	__device__ __host__ inline void set_field(T v_new, std::size_t idx) noexcept {
@@ -120,8 +138,8 @@ struct ScalarFieldView {
 			atomicAdd(&v[idx], v_new);
 		#endif
 	}
-	ScalarFieldView(T *__restrict__ v_new, cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, std::size_t field_size_new)
-		: v(v_new), num(num_new), r_max(r_max_new), field_size(field_size_new) {}
+	ScalarFieldView(T *__restrict__ v_new, cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, Vector3<T> dx_new, Vector3<T> inv_dx_new, std::size_t field_size_new)
+		: v(v_new), num(num_new), r_max(r_max_new), dx(dx_new), inv_dx(inv_dx_new), field_size(field_size_new) {}
 };
 
 template <std::floating_point T>

@@ -265,10 +265,10 @@ struct ScalarField {
 		CUDA_CHECK(cudaMemcpyAsync(h_v.get(), d_v.get(), field_size * sizeof(T), cudaMemcpyDeviceToHost, stream));
 	}
 	ScalarFieldView<T> get_cpu_view() const noexcept {
-		return ScalarFieldView<T>(h_v.get(), num, r_max, field_size);
+		return ScalarFieldView<T>(h_v.get(), num, r_max, dx, inv_dx, field_size);
 	}
 	ScalarFieldView<T> get_gpu_view() const noexcept {
-		return ScalarFieldView<T>(d_v.get(), num, r_max, field_size);
+		return ScalarFieldView<T>(d_v.get(), num, r_max, dx, inv_dx, field_size);
 	}
 	ScalarField(const Parameters<T> &parameters, const Laser<T> &laser)
 		: ScalarField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}

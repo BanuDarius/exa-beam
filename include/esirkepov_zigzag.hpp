@@ -5,8 +5,6 @@
 #define ESIRKEPOV_ZIGZAG_H
 
 #include <cuda_runtime.h>
-#include <cuda/std/array>
-#include <cuda/std/algorithm>
 
 #include <concepts>
 

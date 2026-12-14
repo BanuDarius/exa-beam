@@ -29,7 +29,7 @@ void compute_lz(ScalarField<T> &lz_data, const Particles<T> &particles_data) noe
 				
 				T lz_c = w * m_e<T> * (x * uy - y * ux);
 				
-				lz.set_field(lz_c, idx);
+				lz.set_field(lz_c, i, j, k);
 			}
 }
 

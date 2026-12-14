@@ -56,7 +56,7 @@ void output_vtk_scalar_field(std::ofstream &output_file, const DataVTK &data_vtk
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
 				std::size_t idx = grid_idx(i, j, k, nx, ny, nz);
-				T field_v = field_view.get_field(idx);
+				T field_v = field_view.get_field(i, j, k);
 				
 				vtk_scalar[idx] = swap_endian(static_cast<float>(field_v));
 			}
