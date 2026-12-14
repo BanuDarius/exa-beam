@@ -10,7 +10,6 @@
 #include <concepts>
 
 #include "init.hpp"
-#include "scatter.hpp"
 #include "structs.hpp"
 #include "physics.hpp"
 #include "vtk_output.hpp"

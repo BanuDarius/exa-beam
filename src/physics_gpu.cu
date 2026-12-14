@@ -108,30 +108,14 @@ __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const Partic
 		T gamma_half = particles.get_gamma(idx);
 		
 		T q_dt = w * e_0<T> / dt;
-		Vector3 dr = u_vec * (dt / gamma_half);
-		Vector3 r_old = r_new - dr;
+		Vector3<T> dr = u_vec * (dt / gamma_half);
+		Vector3<T> r_old = r_new - dr;
 		
-		Vector3<T> xi_old = {
-			(r_old[0] + r_max_x) * inv_dx,
-			(r_old[1] + r_max_y) * inv_dy,
-			(r_old[2] + r_max_z) * inv_dz
-		};
-		Vector3<T> xi_new = {
-			(r_new[0] + r_max_x) * inv_dx,
-			(r_new[1] + r_max_y) * inv_dy,
-			(r_new[2] + r_max_z) * inv_dz
-		};
+		Vector3<T> xi_old = (r_old + J.r_max) * J.inv_dx;
+		Vector3<T> xi_new = (r_new + J.r_max) * J.inv_dx;
 		
-		Vector3<T> index_old = {
-			cuda::std::floor(xi_old[0]),
-			cuda::std::floor(xi_old[1]),
-			cuda::std::floor(xi_old[2])
-		};
-		Vector3<T> index_new = {
-			cuda::std::floor(xi_new[0]),
-			cuda::std::floor(xi_new[1]),
-			cuda::std::floor(xi_new[2])
-		};
+		Vector3<T> index_old = { cuda::std::floor(xi_old[0]), cuda::std::floor(xi_old[1]), cuda::std::floor(xi_old[2]) };
+		Vector3<T> index_new = { cuda::std::floor(xi_new[0]), cuda::std::floor(xi_new[1]), cuda::std::floor(xi_new[2]) };
 		
 		Vector3<T> xi_relay = {
 			(index_old[0] == index_new[0]) ? xi_new[0] : cuda::std::max(index_old[0], index_new[0]),
