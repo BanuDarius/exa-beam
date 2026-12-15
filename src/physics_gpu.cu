@@ -156,13 +156,14 @@ __global__ void cic_scatter_density_gpu_kernel(ScalarFieldView<T> rho, const Par
 	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
 	if(idx < particle_num) {
 		T w = particles.get_weight(idx);
+		if(w == T(0.0)) return;
 		Vector3<T> r_vec = particles.get_position(idx);
 		
 		Vector3<T> xi = (r_vec + rho.r_max) * rho.inv_dx;
 		Vector3<T> base_index = { cuda::std::floor(xi[0]), cuda::std::floor(xi[1]), cuda::std::floor(xi[2]) };
 		if(base_index[0] < T(0.0) || base_index[0] >= static_cast<T>(nx - 1)
 			|| base_index[1] < T(0.0) || base_index[1] >= static_cast<T>(ny - 1)
-			|| base_index[2] < T(0.0) || base_index[2] >= static_cast<T>(nz - 1) || w == T(0.0)) return;
+			|| base_index[2] < T(0.0) || base_index[2] >= static_cast<T>(nz - 1)) return;
 		Vector3<T> delta = xi - base_index;
 		
 		Vector3<T> one = { T(1.0), T(1.0), T(1.0) };

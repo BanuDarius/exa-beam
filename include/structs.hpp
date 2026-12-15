@@ -137,9 +137,9 @@ struct Particles {
 			for(int j = 0; j < num[1]; j++)
 				for(int i = 0; i < num[0]; i++) {
 					std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
-					h_x[idx] = -r_max[0] + (static_cast<T>(i) + T(0.5)) * dx[0];
-					h_y[idx] = -r_max[1] + (static_cast<T>(j) + T(0.5)) * dx[1];
-					h_z[idx] = -r_max[2] + (static_cast<T>(k) + T(0.5)) * dx[2];
+					h_x[idx] = r_max[0] - (static_cast<T>(i) + T(0.5)) * dx[0];
+					h_y[idx] = r_max[1] - (static_cast<T>(j) + T(0.5)) * dx[1];
+					h_z[idx] = r_max[2] - (static_cast<T>(k) + T(0.5)) * dx[2] * T(0.5);
 					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
 					h_gamma[idx] = T(1.0);
 					T p = cuda::std::clamp(T(1.0) + h_z[idx] * T(4.0) / r_max[2], T(0.0), T(1.0));

@@ -187,13 +187,14 @@ void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles
 	#pragma omp parallel for schedule(static)
 	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
 		T w = particles.get_weight(idx);
+		if(w == T(0.0)) continue;
 		Vector3 r_vec = particles.get_position(idx);
 		
 		Vector3 xi = (r_vec + rho.r_max) * rho.inv_dx;
 		Vector3 base_index = { cuda::std::floor(xi[0]), cuda::std::floor(xi[1]), cuda::std::floor(xi[2]) };
 		if(base_index[0] < T(0.0) || base_index[0] >= static_cast<T>(nx - 1)
 			|| base_index[1] < T(0.0) || base_index[1] >= static_cast<T>(ny - 1)
-			|| base_index[2] < T(0.0) || base_index[2] >= static_cast<T>(nz - 1) || w == T(0.0)) continue;
+			|| base_index[2] < T(0.0) || base_index[2] >= static_cast<T>(nz - 1)) continue;
 		Vector3 delta = xi - base_index;
 		
 		Vector3 one = { T(1.0), T(1.0), T(1.0) };
