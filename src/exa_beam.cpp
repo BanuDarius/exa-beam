@@ -59,6 +59,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 				e_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				b_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				j_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
+				rho_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				diagnostics[0] = total_energy_gpu(e_data, b_data);
 				diagnostics[1] = gauss_law_gpu(e_data, rho_data, rho0_data);
@@ -80,10 +81,11 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			
 			cudaDeviceSynchronize();
 			output_vtk_header(output_fields, e_data);
-			output_vtk_particles(output_particles_data, vtk_particles, particles_data);
 			output_vtk_vector_field(output_fields, vtk_fields, e_data, "E");
 			output_vtk_vector_field(output_fields, vtk_fields, b_data, "B");
 			output_vtk_vector_field(output_fields, vtk_fields, j_data, "J");
+			output_vtk_scalar_field(output_fields, vtk_fields, rho_data, "rho");
+			output_vtk_particles(output_particles_data, vtk_particles, particles_data);
 			std::printf("Computed step: %d/%d.\n", step, steps);
 		}
 	}
