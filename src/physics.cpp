@@ -231,17 +231,32 @@ template <std::floating_point T>
 T electromagnetic_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept {
 	VectorFieldView e = e_data.get_cpu_view(), b = b_data.get_cpu_view();
 	
-	T energy = T(0.0);
+	T energy_em = T(0.0);
 	T dV = e.dx[0] * e.dx[1] * e.dx[2];
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
-	#pragma omp parallel for simd collapse(3) schedule(static) reduction(+:energy)
+	#pragma omp parallel for simd collapse(3) schedule(static) reduction(+:energy_em)
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
 				Vector3 e_vec = e.get_vector(i, j, k), b_vec = b.get_vector(i, j, k);
-				energy += T(0.5) * (dot(e_vec, e_vec) + c2<T> * dot(b_vec, b_vec));
+				energy_em += T(0.5) * (dot(e_vec, e_vec) + c2<T> * dot(b_vec, b_vec));
 			}
-	return energy * dV / (T(4.0) * pi<T>);
+	return energy_em * dV / (T(4.0) * pi<T>);
+}
+
+template <std::floating_point T>
+T kinetic_energy(const Particles<T> &particle_data) noexcept {
+	ParticlesView particles = particle_data.get_cpu_view();
+	
+	T energy_kin = T(0.0);
+	std::size_t particle_num = particles.particle_num;
+	#pragma omp parallel for simd schedule(static) reduction(+:energy_kin)
+	for(std::size_t idx = 0; idx < particle_num; idx++) {
+		T w = particles.get_weight(idx);
+		T gamma = particles.get_gamma(idx);
+		energy_kin += w * (gamma - T(1.0)) * m_e<T> * c2<T>;
+	}
+	return energy_kin;
 }
 
 template <std::floating_point T>
@@ -358,6 +373,7 @@ template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorFie
 template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density<double>(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
+template double kinetic_energy<double>(const Particles<double> &particle_data) noexcept;
 template double gauss_law<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data, const ScalarField<double> &rho0_data) noexcept;
 template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
 
@@ -367,5 +383,6 @@ template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField
 template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density<float>(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float electromagnetic_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
+template float kinetic_energy(const Particles<float> &particle_data) noexcept;
 template float gauss_law<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data, const ScalarField<float> &rho0_data) noexcept;
 template void initialize_ebj<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, std::span<const Laser<float>> lasers, float dt) noexcept;

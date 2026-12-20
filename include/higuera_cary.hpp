@@ -79,8 +79,9 @@ template <std::floating_point T>
 inline void hc_push(Particles<T> &particles_data, VectorField<T> &e_data, VectorField<T> &b_data, T dt) noexcept {
 	ParticlesView<T> particles = particles_data.get_cpu_view();
 	VectorFieldView<T> e = e_data.get_cpu_view(), b = b_data.get_cpu_view();
+	std::size_t particle_num = particles.particle_num;
 	#pragma omp parallel for simd schedule(static)
-	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
+	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		Vector3<T> r_vec = particles.get_position(idx);
 		Vector3<T> u_vec = particles.get_velocity(idx);
 		

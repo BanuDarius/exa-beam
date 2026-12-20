@@ -348,7 +348,7 @@ template <std::floating_point T>
 void compute_lz_gpu(ScalarField<T> &lz_data, const Particles<T> &particles_data) noexcept {
 	ScalarFieldView lz = lz_data.get_gpu_view();
 	ParticlesView particles = particles_data.get_gpu_view();
-	std::size_t particle_num = particles_data.particle_num;
+	std::size_t particle_num = particles.particle_num;
 	dim3 threads(threads_1d_nx);
 	dim3 blocks((particle_num + threads.x - 1) / threads.x);
 	
@@ -359,7 +359,7 @@ void compute_lz_gpu(ScalarField<T> &lz_data, const Particles<T> &particles_data)
 template <std::floating_point T>
 void fdtd_update_b_gpu(VectorField<T> &b_data, const VectorField<T> &e_data, T dt) noexcept {
 	VectorFieldView b = b_data.get_gpu_view(), e = e_data.get_gpu_view();
-	int nx = b_data.num[0], ny = b_data.num[1], nz = b_data.num[2];
+	int nx = b.num[0], ny = b.num[1], nz = b.num[2];
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	dim3 blocks(
 		(nx + threads.x - 1) / threads.x,
@@ -374,7 +374,7 @@ void fdtd_update_b_gpu(VectorField<T> &b_data, const VectorField<T> &e_data, T d
 template <std::floating_point T>
 void fdtd_update_e_gpu(VectorField<T> &e_data, const VectorField<T> &b_data, const VectorField<T> &j_data, T dt) noexcept {
 	VectorFieldView e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
-	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2];
+	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	dim3 blocks(
 		(nx + threads.x - 1) / threads.x,
@@ -418,7 +418,7 @@ template <std::floating_point T>
 T electromagnetic_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept {
 	VectorFieldView b = b_data.get_gpu_view(), e = e_data.get_gpu_view();
 	T dV = e.dx[0] * e.dx[1] * e.dx[2];
-	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2];
+	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	int shared_memory = threads.x * threads.y * threads.z * sizeof(T);
@@ -444,7 +444,7 @@ template <std::floating_point T>
 T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const ScalarField<T> &rho0_data) noexcept {
 	VectorFieldView e = e_data.get_gpu_view();
 	ScalarFieldView rho = rho_data.get_gpu_view(), rho0 = rho0_data.get_gpu_view();
-	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
+	int nx = e.num[0], ny = e.num[1], nz = e.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
 	
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	int shared_memory = threads.x * threads.y * threads.z * sizeof(T);
@@ -469,7 +469,7 @@ T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data, co
 template <std::floating_point T>
 void initialize_ebj_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T> &j_data, const DeviceLasers<T> &lasers, T dt) noexcept {
 	VectorFieldView e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
-	int nx = e_data.num[0], ny = e_data.num[1], nz = e_data.num[2];
+	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 
 	dim3 threads(threads_3d_nx, threads_3d_ny, threads_3d_nz);
 	dim3 blocks(

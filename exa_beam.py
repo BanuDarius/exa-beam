@@ -19,7 +19,7 @@ max_dim_mult = [ 3.0, 3.0, 8.0 ]
 n_e_cm3 = 1.0e19
 p = 0
 m = 1
-a0 = 1.0
+a0 = 0.5
 tau = 4.0
 omega = 0.057
 w0_mult = 6.0
@@ -44,7 +44,7 @@ if __name__ == "__main__":
     
     programs.run_simulation(sim_parameters, lasers)
     
-    plot.plot_divergence()
+    plot.plot_gauss_law()
     plot.plot_total_energy()
     #render.render_paraview()
     

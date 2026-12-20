@@ -17,11 +17,11 @@ mpl.rcParams.update({
     "ytick.right": True,
 })
 
-def plot_divergence():
+def plot_gauss_law():
     filename = "output/diagnostics.bin"
     output = "output-image/divergence.png"
     data = np.fromfile(filename, dtype=np.float32).reshape(-1, 2)
-    divergence = data[:, 1]
+    divergence = data[:, 0]
     
     plt.figure()
     plt.plot(divergence)
@@ -35,7 +35,7 @@ def plot_total_energy():
     filename = "output/diagnostics.bin"
     output = "output-image/total_energy.png"
     data = np.fromfile(filename, dtype=np.float32).reshape(-1, 2)
-    energy = data[:, 0]
+    energy = data[:, 1]
     
     plt.figure()
     plt.plot(energy)
