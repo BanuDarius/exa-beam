@@ -142,8 +142,7 @@ struct Particles {
 					h_z[idx] = r_max[2] - (static_cast<T>(k) + T(0.5)) * dx[2] * T(0.5);
 					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
 					h_gamma[idx] = T(1.0);
-					T p = cuda::std::clamp(T(1.0) + T(4.0) * h_z[idx] / r_max[2], T(0.0), T(1.0));
-					if(i == num[0] - 1 || j == num[1] - 1 || k == num[2] - 1) p = T(0.0);
+					T p = cuda::std::clamp(T(4.0) * h_z[idx] / r_max[2], T(0.0), T(1.0));
 					h_w[idx] = p * n_density * dx[0] * dx[1] * dx[2] / ppc;
 				}
 		if(use_gpu) {
