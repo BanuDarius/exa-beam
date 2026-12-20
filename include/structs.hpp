@@ -54,7 +54,7 @@ struct Laser {
 	Laser(int p_new, int m_new, T a0_new, T omega_new, T w0_mult, T tau_new, T psi_new, cuda::std::complex<T> zeta_x_new, cuda::std::complex<T> zeta_y_new, Vector3<T> r0_new, T phi, T theta)
 		: p(p_new), m(m_new), a0(a0_new), omega(omega_new), tau(tau_new), psi(psi_new), zeta_x(zeta_x_new), zeta_y(zeta_y_new) {
 		k = omega / c<T>;
-		lambda = (T(2.0) * pi<T> * c<T>) / omega;
+		lambda = T(2.0) * pi<T> * c<T> / omega;
 		w0 = lambda * w0_mult;
 		z_r = pi<T> * w0 * w0 / lambda;
 		E0 = omega * m_e<T> * c<T> * a0 / std::abs(e_0<T>);
@@ -142,7 +142,7 @@ struct Particles {
 					h_z[idx] = r_max[2] - (static_cast<T>(k) + T(0.5)) * dx[2] * T(0.5);
 					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
 					h_gamma[idx] = T(1.0);
-					T p = cuda::std::clamp(T(1.0) + h_z[idx] * T(4.0) / r_max[2], T(0.0), T(1.0));
+					T p = cuda::std::clamp(T(1.0) + T(4.0) * h_z[idx] / r_max[2], T(0.0), T(1.0));
 					if(i == num[0] - 1 || j == num[1] - 1 || k == num[2] - 1) p = T(0.0);
 					h_w[idx] = p * n_density * dx[0] * dx[1] * dx[2] / ppc;
 				}
