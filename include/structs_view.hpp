@@ -7,6 +7,7 @@
 #include "math_functions.hpp"
 
 #include <memory>
+#include <concepts>
 
 #include <cuda_runtime.h>
 #include <cuda/std/array>

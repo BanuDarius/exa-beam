@@ -5,26 +5,17 @@
 #define SIM_STRUCTS_H
 
 #include <span>
-#include <numbers>
+#include <concepts>
 
 #include <cuda_runtime.h>
 #include <cuda/std/array>
 #include <cuda/std/complex>
 #include <cuda/std/algorithm>
 
+#include "units.hpp"
 #include "cuda_extra.hpp"
 #include "structs_view.hpp"
 #include "math_functions.hpp"
-
-constexpr int max_lasers = 16;
-constexpr int input_file_count = 13;
-constexpr int input_laser_count = 16;
-
-template <std::floating_point T> constexpr T m_e = T(1.0);
-template <std::floating_point T> constexpr T e_0 = T(-1.0);
-template <std::floating_point T> constexpr T c = T(137.036);
-template <std::floating_point T> constexpr T c2 = c<T> * c<T>;
-template <std::floating_point T> constexpr T pi = std::numbers::pi_v<T>;
 
 struct DataVTK;
 template <std::floating_point T> struct Laser;
