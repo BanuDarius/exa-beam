@@ -3,10 +3,6 @@
 
 #include "vtk.hpp"
 
-#include <cuda_runtime.h>
-#include <cuda/std/array>
-#include <cuda/std/complex>
-
 template <std::floating_point T>
 void output_vtk_header(std::ofstream &output_file, const ScalarField<T> &field) {
 	int nx = field.num[0], ny = field.num[1], nz = field.num[2];
