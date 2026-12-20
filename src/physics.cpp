@@ -228,7 +228,7 @@ void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles
 }
 
 template <std::floating_point T>
-T total_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept {
+T electromagnetic_energy(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept {
 	VectorFieldView e = e_data.get_cpu_view(), b = b_data.get_cpu_view();
 	
 	T energy = T(0.0);
@@ -357,7 +357,7 @@ template void fdtd_update_b<double>(VectorField<double> &b_data, const VectorFie
 template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
 template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density<double>(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
-template double total_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
+template double electromagnetic_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
 template double gauss_law<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data, const ScalarField<double> &rho0_data) noexcept;
 template void initialize_ebj<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
 
@@ -366,6 +366,6 @@ template void fdtd_update_b<float>(VectorField<float> &b_data, const VectorField
 template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
 template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density<float>(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
-template float total_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
+template float electromagnetic_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
 template float gauss_law<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data, const ScalarField<float> &rho0_data) noexcept;
 template void initialize_ebj<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, std::span<const Laser<float>> lasers, float dt) noexcept;

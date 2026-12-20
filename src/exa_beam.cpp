@@ -61,11 +61,11 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 				j_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				rho_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
-				diagnostics[0] = total_energy_gpu(e_data, b_data);
+				diagnostics[0] = electromagnetic_energy_gpu(e_data, b_data);
 				diagnostics[1] = gauss_law_gpu(e_data, rho_data, rho0_data);
 			} else {
 				cic_scatter_density(rho_data, particles_data);
-				diagnostics[0] = total_energy(e_data, b_data);
+				diagnostics[0] = electromagnetic_energy(e_data, b_data);
 				diagnostics[1] = gauss_law(e_data, rho_data, rho0_data);
 			}
 			
