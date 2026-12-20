@@ -19,7 +19,7 @@
 template <std::floating_point T>
 void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers, const std::string &output_directory) {
 	int steps = parameters.steps, substeps = parameters.substeps;
-	cuda::std::array<float, 2> diagnostics;
+	cuda::std::array<float, 3> diagnostics;
 	bool use_gpu = parameters.use_gpu;
 	T dt = parameters.tf / steps;
 	
@@ -63,6 +63,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 				particles_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
 				diagnostics[0] = gauss_law_gpu(e_data, rho_data, rho0_data);
 				diagnostics[1] = electromagnetic_energy_gpu(e_data, b_data);
+				diagnostics[2] = kinetic_energy_gpu(particles_data);
 			} else {
 				cic_scatter_density(rho_data, particles_data);
 				diagnostics[0] = gauss_law(e_data, rho_data, rho0_data);

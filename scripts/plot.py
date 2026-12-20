@@ -20,7 +20,7 @@ mpl.rcParams.update({
 def plot_gauss_law():
     filename = "output/diagnostics.bin"
     output = "output-image/divergence.png"
-    data = np.fromfile(filename, dtype=np.float32).reshape(-1, 2)
+    data = np.fromfile(filename, dtype=np.float32).reshape(-1, 3)
     divergence = data[:, 0]
     
     plt.figure()
@@ -34,13 +34,19 @@ def plot_gauss_law():
 def plot_total_energy():
     filename = "output/diagnostics.bin"
     output = "output-image/total_energy.png"
-    data = np.fromfile(filename, dtype=np.float32).reshape(-1, 2)
-    energy = data[:, 1]
+    data = np.fromfile(filename, dtype=np.float32).reshape(-1, 3)
+    
+    em_energy = data[:, 1]
+    kin_energy = data[:, 2]
+    total_energy = em_energy + kin_energy
     
     plt.figure()
-    plt.plot(energy)
+    plt.plot(em_energy, label=r"$\int w_{em}dV$")
+    plt.plot(kin_energy, label=r"$\sum w_{kin}$")
+    plt.plot(total_energy, label="Total energy", linestyle="--")
     plt.xlabel("Step / substep")
-    plt.ylabel(r"$\int w_{em} dV$")
+    plt.ylabel("Energy")
+    plt.legend()
     plt.tight_layout()
     plt.savefig(output, dpi=300, bbox_inches="tight")
     plt.close()

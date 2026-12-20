@@ -198,10 +198,10 @@ __global__ void cic_scatter_density_gpu_kernel(ScalarFieldView<T> rho, const Par
 
 template <std::floating_point T>
 __global__ void electromagnetic_energy_gpu_kernel(const VectorFieldView<T> e, const VectorFieldView<T> b, T *d_energy) {
-	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
-	extern __shared__ char shared_memory[];
-	T *shared_energy = reinterpret_cast<T*>(shared_memory);
+	extern __shared__ char s_mem[];
+	T *shared_mem = reinterpret_cast<T*>(s_mem);
 	
+	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	int i = blockIdx.x * blockDim.x + threadIdx.x;
 	int j = blockIdx.y * blockDim.y + threadIdx.y;
 	int k = blockIdx.z * blockDim.z + threadIdx.z;
@@ -213,25 +213,53 @@ __global__ void electromagnetic_energy_gpu_kernel(const VectorFieldView<T> e, co
 		Vector3 e_vec = e.get_vector(i, j, k), b_vec = b.get_vector(i, j, k);
 		energy = T(0.5) * (dot(e_vec, e_vec) + c2<T> * dot(b_vec, b_vec));
 	}
-	shared_energy[local_idx] = energy;
+	shared_mem[local_idx] = energy;
 	__syncthreads();
 	
 	for(int iter_idx = block_size / 2; iter_idx > 0; iter_idx /= 2) {
-		if(local_idx < iter_idx) shared_energy[local_idx] += shared_energy[local_idx + iter_idx];
+		if(local_idx < iter_idx) shared_mem[local_idx] += shared_mem[local_idx + iter_idx];
 		__syncthreads();
 	}
 	
 	if(local_idx == 0)
-		atomicAdd(d_energy, shared_energy[0]);
+		atomicAdd(d_energy, shared_mem[0]);
+}
+
+template <std::floating_point T>
+__global__ void kinetic_energy_gpu_kernel(const ParticlesView<T> particles, T *d_energy) {
+	extern __shared__ char s_mem[];
+	T *shared_mem = reinterpret_cast<T*>(s_mem);
+	
+	int local_idx = threadIdx.x;
+	int block_size = blockDim.x;
+	std::size_t particle_num = particles.particle_num;
+	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
+	
+	T energy_kin = T(0.0);
+	if(idx < particle_num) {
+		T w = particles.get_weight(idx);
+		T gamma = particles.get_gamma(idx);
+		energy_kin = w * (gamma - T(1.0)) * m_e<T> * c2<T>;
+	}
+	shared_mem[local_idx] = energy_kin;
+	__syncthreads();
+	
+	for(int iter_idx = block_size / 2; iter_idx > 0; iter_idx /= 2) {
+		if(local_idx < iter_idx) shared_mem[local_idx] += shared_mem[local_idx + iter_idx];
+		__syncthreads();
+	}
+	
+	if(local_idx == 0)
+		atomicAdd(d_energy, shared_mem[0]);
 }
 
 template <std::floating_point T>
 __global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFieldView<T> rho, const ScalarFieldView<T> rho0, T *d_sum) {
+	extern __shared__ char s_mem[];
+	T *shared_mem = reinterpret_cast<T*>(s_mem);
+	
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
 	T inv_dx = e.inv_dx[0], inv_dy = e.inv_dx[1], inv_dz = e.inv_dx[2];
-	extern __shared__ char shared_memory[];
-	T *shared_sum = reinterpret_cast<T*>(shared_memory);
-	
 	int i = blockIdx.x * blockDim.x + threadIdx.x;
 	int j = blockIdx.y * blockDim.y + threadIdx.y;
 	int k = blockIdx.z * blockDim.z + threadIdx.z;
@@ -253,16 +281,16 @@ __global__ void gauss_law_gpu_kernel(const VectorFieldView<T> e, const ScalarFie
 		T diff = divE - rho_c;
 		sum += diff * diff;
 	}
-	shared_sum[local_idx] = sum;
+	shared_mem[local_idx] = sum;
 	__syncthreads();
 	
 	for(int iter_idx = block_size / 2; iter_idx > 0; iter_idx /= 2) {
-		if(local_idx < iter_idx) shared_sum[local_idx] += shared_sum[local_idx + iter_idx];
+		if(local_idx < iter_idx) shared_mem[local_idx] += shared_mem[local_idx + iter_idx];
 		__syncthreads();
 	}
 	
 	if(local_idx == 0)
-		atomicAdd(d_sum, shared_sum[0]);
+		atomicAdd(d_sum, shared_mem[0]);
 }
 
 template <std::floating_point T>
@@ -441,6 +469,26 @@ T electromagnetic_energy_gpu(const VectorField<T> &e_data, const VectorField<T> 
 }
 
 template <std::floating_point T>
+T kinetic_energy_gpu(const Particles<T> &particles_data) noexcept {
+	ParticlesView particles = particles_data.get_gpu_view();
+	std::size_t particle_num = particles.particle_num;
+	dim3 threads(threads_1d_nx);
+	int shared_memory = threads.x * sizeof(T);
+	dim3 blocks((particle_num + threads.x - 1) / threads.x);
+	
+	T *d_energy = nullptr, h_energy;
+	CUDA_CHECK(cudaMalloc(&d_energy, sizeof(T)));
+	CUDA_CHECK(cudaMemset(d_energy, 0, sizeof(T)));
+	
+	kinetic_energy_gpu_kernel<<<blocks, threads, shared_memory>>>(particles, d_energy);
+	CUDA_CHECK(cudaGetLastError());
+	
+	CUDA_CHECK(cudaMemcpy(&h_energy, d_energy, sizeof(T), cudaMemcpyDeviceToHost));
+	CUDA_CHECK(cudaFree(d_energy));
+	return h_energy;
+}
+
+template <std::floating_point T>
 T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const ScalarField<T> &rho0_data) noexcept {
 	VectorFieldView e = e_data.get_gpu_view();
 	ScalarFieldView rho = rho_data.get_gpu_view(), rho0 = rho0_data.get_gpu_view();
@@ -488,6 +536,7 @@ template void fdtd_update_e_gpu<double>(VectorField<double> &e_data, const Vecto
 template void ez_deposit_current_gpu<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density_gpu<double>(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy_gpu<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
+template double kinetic_energy_gpu<double>(const Particles<double> &particles_data) noexcept;
 template double gauss_law_gpu<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data, const ScalarField<double> &rho0_data) noexcept;
 template void initialize_ebj_gpu<double>(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const DeviceLasers<double> &lasers, double dt) noexcept;
 
@@ -497,5 +546,6 @@ template void fdtd_update_e_gpu<float>(VectorField<float> &e_data, const VectorF
 template void ez_deposit_current_gpu<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density_gpu<float>(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float electromagnetic_energy_gpu(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
+template float kinetic_energy_gpu<float>(const Particles<float> &particles_data) noexcept;
 template float gauss_law_gpu<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data, const ScalarField<float> &rho0_data) noexcept;
 template void initialize_ebj_gpu<float>(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, const DeviceLasers<float> &lasers, float dt) noexcept;
