@@ -80,6 +80,7 @@ inline void hc_push(Particles<T> &particles_data, VectorField<T> &e_data, Vector
 	ParticlesView<T> particles = particles_data.get_cpu_view();
 	VectorFieldView<T> e = e_data.get_cpu_view(), b = b_data.get_cpu_view();
 	std::size_t particle_num = particles.particle_num;
+	
 	#pragma omp parallel for simd schedule(static)
 	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		Vector3<T> r_vec = particles.get_position(idx);

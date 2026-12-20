@@ -6,9 +6,7 @@
 
 #include <concepts>
 
-#include <cuda_runtime.h>
 #include <cuda/std/array>
-#include <cuda/std/cmath>
 
 template <std::floating_point T> using Mat3x2 = cuda::std::array<cuda::std::array<T, 3>, 2>;
 template <std::floating_point T> using Mat2x2 = cuda::std::array<cuda::std::array<T, 2>, 2>;

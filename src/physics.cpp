@@ -113,6 +113,7 @@ template <std::floating_point T>
 void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_cpu_view();
 	ParticlesView particles = particles_data.get_cpu_view();
+	std::size_t particle_num = particles.particle_num;
 	int nx = J.num[0], ny = J.num[1], nz = J.num[2];
 	
 	#pragma omp parallel for simd collapse(3) schedule(static)
@@ -125,8 +126,9 @@ void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_da
 			}
 	
 	#pragma omp parallel for schedule(static)
-	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
+	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		T w = particles.get_weight(idx);
+		if(w == T(0.0)) continue;
 		Vector3 r_new = particles.get_position(idx);
 		Vector3 u_vec = particles.get_velocity(idx);
 		T gamma_half = particles.get_gamma(idx);
@@ -298,9 +300,9 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
-				T x = - r_max_x + static_cast<T>(i) * dx;
-				T y = - r_max_y + static_cast<T>(j) * dy;
-				T z = - r_max_z + static_cast<T>(k) * dz;
+				T x = -r_max_x + static_cast<T>(i) * dx;
+				T y = -r_max_y + static_cast<T>(j) * dy;
+				T z = -r_max_z + static_cast<T>(k) * dz;
 				
 				Vector3 r_vec_global = { x + dx * T(0.5), y, z };
 				T e_x = T(0.0);

@@ -303,9 +303,9 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 	int j = blockIdx.y * blockDim.y + threadIdx.y;
 	int k = blockIdx.z * blockDim.z + threadIdx.z;
 	if(i < nx && j < ny && k < nz) {
-		T x = - r_max_x + static_cast<T>(i) * dx;
-		T y = - r_max_y + static_cast<T>(j) * dy;
-		T z = - r_max_z + static_cast<T>(k) * dz;
+		T x = -r_max_x + static_cast<T>(i) * dx;
+		T y = -r_max_y + static_cast<T>(j) * dy;
+		T z = -r_max_z + static_cast<T>(k) * dz;
 		
 		Vector3<T> r_vec_global = { x + dx * T(0.5), y, z };
 		T e_x = T(0.0);
