@@ -9,10 +9,10 @@
 #include <cstring>
 #include <concepts>
 
+#include "vtk.hpp"
 #include "init.hpp"
 #include "structs.hpp"
 #include "physics.hpp"
-#include "vtk_output.hpp"
 #include "physics_gpu.hpp"
 #include "higuera_cary.hpp"
 

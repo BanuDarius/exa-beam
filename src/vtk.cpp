@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Banu Darius-Matei
 // SPDX-License-Identifier: MIT
 
-#include "vtk_output.hpp"
+#include "vtk.hpp"
 
 #include <cuda_runtime.h>
 #include <cuda/std/array>
@@ -36,12 +36,12 @@ void output_vtk_header(std::ofstream &output_file, const VectorField<T> &field) 
 }
 
 void output_vtk_scalar_next(std::ofstream &output_file, const std::string &name) {
-	output_file << "SCALARS " << name << " float 1\n";
+	output_file << "\nSCALARS " << name << " float 1\n";
 	output_file << "LOOKUP_TABLE default\n";
 }
 
 void output_vtk_vector_next(std::ofstream &output_file, const std::string &name) {
-	output_file << "VECTORS " << name << " float\n";
+	output_file << "\nVECTORS " << name << " float\n";
 }
 
 template <std::floating_point T>
@@ -51,7 +51,7 @@ void output_vtk_scalar_field(std::ofstream &output_file, const DataVTK &data_vtk
 	uint32_t *vtk_scalar = data_vtk.vtk_scalar.get();
 	int nx = field.num[0], ny = field.num[1], nz = field.num[2];
 	
-	#pragma omp parallel for collapse(3) schedule(static)
+	#pragma omp parallel for simd collapse(3) schedule(static)
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
@@ -72,7 +72,7 @@ void output_vtk_vector_field(std::ofstream &output_file, const DataVTK &data_vtk
 	uint32_t *vtk_vector = data_vtk.vtk_vector.get();
 	int nx = field.num[0], ny = field.num[1], nz = field.num[2];
 	
-	#pragma omp parallel for collapse(3) schedule(static)
+	#pragma omp parallel for simd collapse(3) schedule(static)
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {
@@ -94,7 +94,7 @@ void output_vtk_particles(std::ofstream &output_file, const DataVTK &data_vtk, c
 	uint32_t *vtk_vector = data_vtk.vtk_vector.get();
 	std::size_t particle_num = particles.particle_num;
 	
-	#pragma omp parallel for schedule(static)
+	#pragma omp parallel for simd schedule(static)
 	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		Vector3<T> r_vec = particles.get_position(idx);
 		
@@ -109,7 +109,8 @@ void output_vtk_particles(std::ofstream &output_file, const DataVTK &data_vtk, c
 	output_file << "DATASET POLYDATA\n";
 	output_file << "POINTS " << particle_num << " float\n";
 	output_file.write(reinterpret_cast<const char*>(vtk_vector), 3 * particle_num * sizeof(uint32_t));
-	#pragma omp parallel for schedule(static)
+	
+	#pragma omp parallel for simd schedule(static)
 	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		Vector3<T> u_vec = particles.get_velocity(idx);
 		T gamma = particles.get_gamma(idx);
@@ -119,7 +120,7 @@ void output_vtk_particles(std::ofstream &output_file, const DataVTK &data_vtk, c
 		vtk_vector[3 * idx + 2] = swap_endian(static_cast<float>(u_vec[2] / gamma));
 	}
 	
-	output_file << "\n" << "POINT_DATA " << particle_num << "\n";
+	output_file << "\nPOINT_DATA " << particle_num << "\n";
 	output_file << "VECTORS velocity float\n";
 	output_file.write(reinterpret_cast<const char*>(vtk_vector), 3 * particle_num * sizeof(uint32_t));
 }
