@@ -1,7 +1,9 @@
-# exa-beam
+# Exa-Beam
+
 [![Build Status](https://github.com/BanuDarius/exa-beam/actions/workflows/compile.yml/badge.svg)](https://github.com/BanuDarius/exa-beam/actions/workflows/compile.yml)
 
 WIP. Laser-electron simulation for interaction with Laguerre-Gauss beams.
 
-<img width="1389" height="766" alt="paraview_fiSQQ0dbaq" src="https://github.com/user-attachments/assets/88266620-4965-460d-b786-a99de000b600" />
-<img width="1051" height="766" alt="paraview_vesn8BLOu7" src="https://github.com/user-attachments/assets/d6ee4ee5-3172-4cae-8a81-4ea361079a1a" />
+## Gallery
+<img width="1961" height="1109" alt="Render 1" src="https://github.com/user-attachments/assets/5e91ec40-20bd-4c1d-b904-b969085ba5ac" />
+<img width="1393" height="575" alt="Render 2" src="https://github.com/user-attachments/assets/eb9ed9fb-fdc3-4c6a-8901-da8f1fdfa9be" />
