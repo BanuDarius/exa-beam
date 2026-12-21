@@ -93,7 +93,7 @@ struct DeviceLasers {
 		return d_lasers[idx];
 	}
 	DeviceLasers(std::span<const Laser<T>> h_lasers) : laser_count(h_lasers.size()) {
-		#pragma omp parallel for schedule(static)
+		#pragma omp parallel for simd schedule(static)
 		for(int i = 0; i < laser_count; i++)
 			d_lasers[i] = h_lasers[i];
 	}
