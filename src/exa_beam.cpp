@@ -31,7 +31,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	Particles<T> particles_data(parameters, lasers.front());
 	VectorField<T> e_data(parameters, lasers.front()), b_data(parameters, lasers.front()), j_data(parameters, lasers.front());
 	ScalarField<T> lz_data(parameters, lasers.front()), rho_data(parameters, lasers.front()), rho0_data(parameters, lasers.front());
-	DataVTK vtk_fields(e_data), vtk_particles(particles_data);
+	DataVTK vtk_fields(e_data);
 	
 	if(use_gpu) {
 		initialize_ebj_gpu(e_data, b_data, j_data, device_lasers, dt);
@@ -70,13 +70,9 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			}
 			output_diagnostics.write(reinterpret_cast<const char*>(diagnostics.data()), sizeof(float) * diagnostics.size());
 			
-			std::string filename_datas = std::format("{}/fields-{:04d}.vtk", output_directory, step / substeps);
-			std::ofstream output_fields(filename_datas, std::ios::binary);
+			std::string filename_data = std::format("{}/fields-{:04d}.vtk", output_directory, step / substeps);
+			std::ofstream output_fields(filename_data, std::ios::binary);
 			if(!output_fields) { std::fprintf(stderr, "Cannot open output fields file!\n"); return; }
-			
-			std::string filename_particles_data = std::format("{}/particles-{:04d}.vtk", output_directory, step / substeps);
-			std::ofstream output_particles_data(filename_particles_data, std::ios::binary);
-			if(!output_particles_data) { std::fprintf(stderr, "Cannot open output particles file!\n"); return; }
 			
 			cudaDeviceSynchronize();
 			output_vtk_header(output_fields, e_data);
