@@ -9,7 +9,6 @@ import scripts.plot as plot
 
 use_gpu = True
 use_floats = True
-output_laser_fields = True
 
 steps = 4000
 substeps = 200
@@ -19,7 +18,7 @@ max_dim_mult = [ 3.0, 3.0, 8.0 ]
 n_e_cm3 = 1.0e19
 p = 0
 m = 1
-a0 = 2.0
+a0 = 1.0
 tau = 4.0
 omega = 0.057
 w0_mult = 6.0
@@ -35,11 +34,11 @@ zeta_x = [ 1.0, 0.0 ]
 zeta_y = [ 0.0, 0.0 ]
 
 if __name__ == "__main__":
-    sim_parameters = sim_init.SimParameters(tf, n_e_cm3, steps, substeps, num, max_dim_mult, use_gpu, use_floats, output_laser_fields)
+    sim_parameters = sim_init.SimParameters(tf, n_e_cm3, steps, substeps, num, max_dim_mult, use_gpu, use_floats)
     
     lasers = [
-        sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, omega, tau, psi),
-        #sim_init.Laser(zeta_x, zeta_y, phi, np.radians(90.0), r0, a0, p, - m, w0_mult, omega, tau, psi)
+        sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, 1.05 * omega, tau, psi),
+        sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, -m, w0_mult, 0.95 * omega, tau, psi)
     ]
     
     programs.run_simulation(sim_parameters, lasers)

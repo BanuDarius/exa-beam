@@ -5,10 +5,6 @@
 #include <cstdlib>
 #include <fstream>
 
-#include <cuda_runtime.h>
-#include <cuda/std/array>
-#include <cuda/std/complex>
-
 #include "init.hpp"
 
 template <std::floating_point T>
@@ -16,12 +12,12 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 	T tf, n_e;
 	Vector3<T> max_dim_mult;
 	cuda::std::array<int, 3> num;
-	int i = 0, steps, substeps, laser_count, use_gpu, output_laser_fields;
+	int i = 0, steps, substeps, laser_count, use_gpu;
 	
 	std::string current;
 	std::ifstream input_param(parameters_filename);
 	if(!input_param) {
-		std::fprintf(stderr, "CANNOT OPEN INPUT FILE!\n"); std::exit(1);
+		std::fprintf(stderr, "Cannot open input parameters file!\n"); std::exit(1);
 	}
 	while(input_param >> current) {
 		if(current == "tf") {
@@ -46,16 +42,14 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 			if(input_param >> max_dim_mult[1]) i++;
 		} else if(current == "max_dim_mult_z") {
 			if(input_param >> max_dim_mult[2]) i++;
-		} else if(current == "output_laser_fields") {
-			if(input_param >> output_laser_fields) i++;
 		} else if(current == "n_e") {
 			if(input_param >> n_e) i++;
 		}
 	}
 	if(i != input_file_count) {
-		std::fprintf(stderr, "INVALID INPUT FILE!\n"); std::exit(1);
+		std::fprintf(stderr, "Invalid input parameters file!\n"); std::exit(1);
 	}
-	parameters = Parameters(tf, n_e, num, steps, substeps, laser_count, max_dim_mult, static_cast<bool>(use_gpu), static_cast<bool>(output_laser_fields));
+	parameters = Parameters(tf, n_e, num, steps, substeps, laser_count, max_dim_mult, static_cast<bool>(use_gpu));
 }
 
 template <std::floating_point T>
@@ -67,7 +61,7 @@ void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> 
 	std::string current;
 	std::ifstream input_lasers(lasers_filename);
 	if(!input_lasers) {
-		std::fprintf(stderr, "CANNOT OPEN LASERS FILE!\n"); std::exit(1);
+		std::fprintf(stderr, "Cannot open laser parameters file!\n"); std::exit(1);
 	}
 	while(input_lasers >> current) {
 		if(current == "p") {
@@ -111,7 +105,7 @@ void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> 
 		}
 	}
 	if(j != laser_count) {
-		std::fprintf(stderr, "INVALID LASERS FILE!\n"); std::exit(1);
+		std::fprintf(stderr, "Invalid laser parameters file!\n"); std::exit(1);
 	}
 }
 

@@ -9,7 +9,7 @@ INPUT_DIR = PROJECT_ROOT / "input"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 
 class SimParameters():
-    def __init__(self, tf, n_e, steps, substeps, num, max_dim_mult, use_gpu, use_floats, output_laser_fields):
+    def __init__(self, tf, n_e, steps, substeps, num, max_dim_mult, use_gpu, use_floats):
         self.tf = tf
         self.n_e = n_e
         self.num = num
@@ -21,7 +21,6 @@ class SimParameters():
         self.output_directory = OUTPUT_DIR
         self.input_file = INPUT_DIR / "input.txt"
         self.input_laser = INPUT_DIR / "laser.txt"
-        self.output_laser_fields = output_laser_fields
         
 class Laser():
     def __init__(self, zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, omega, tau, psi):

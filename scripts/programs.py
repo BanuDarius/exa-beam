@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 from pathlib import Path
 
-bohr_r = 5.29177210903e-9
+bohr_r = 5.291772109e-9
 
 MAIN_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = MAIN_DIR.parent
@@ -29,7 +29,6 @@ def output_init_files(sim_parameters, lasers):
         file.write(f"max_dim_mult_x {sim_parameters.max_dim_mult[0]}\n")
         file.write(f"max_dim_mult_y {sim_parameters.max_dim_mult[1]}\n")
         file.write(f"max_dim_mult_z {sim_parameters.max_dim_mult[2]}\n")
-        file.write(f"output_laser_fields {int(sim_parameters.output_laser_fields)}\n")
         file.write(f"laser_count {laser_count}\n")
     
     with open(laser_file, "w") as file:

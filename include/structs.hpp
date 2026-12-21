@@ -30,9 +30,9 @@ struct Parameters {
 	cuda::std::array<int, 3> num;
 	int steps, substeps, laser_count;
 	Vector3<T> max_dim_mult;
-	bool use_gpu, output_laser_fields;
-	Parameters(T tf_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new, bool output_laser_fields_new)
-		: tf(tf_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new), output_laser_fields(output_laser_fields_new) {}
+	bool use_gpu;
+	Parameters(T tf_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
+		: tf(tf_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {}
 	Parameters() noexcept = default;
 };
 
@@ -133,7 +133,7 @@ struct Particles {
 					h_y[idx] = r_max[1] - (static_cast<T>(j) + T(0.5)) * dx[1];
 					h_z[idx] = r_max[2] - (static_cast<T>(k) + T(0.5)) * dx[2];
 					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
-					T chi = cuda::std::clamp(T(4.0) * h_z[idx] / r_max[2] + T(2.0), T(0.0), T(1.0));
+					T chi = cuda::std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
 					h_w[idx] = chi * n_density * dx[0] * dx[1] * dx[2] / ppc;
 				}
 		if(use_gpu) {
