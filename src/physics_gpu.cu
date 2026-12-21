@@ -345,7 +345,7 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		if(i < nx - 1 && i > 0 && j < ny - 1 && k < nz - 1)
 			for(int q = 0; q < num_lasers; q++) {
 				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, -T(0.5) * dt);
 				b_x += lasers[q].vec_local_to_global(b_vec_local)[0];
 			}
 		b.set_x(b_x, i, j, k);
@@ -355,7 +355,7 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		if(i < nx - 1 && j < ny - 1 && j > 0 && k < nz - 1)
 			for(int q = 0; q < num_lasers; q++) {
 				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, -T(0.5) * dt);
 				b_y += lasers[q].vec_local_to_global(b_vec_local)[1];
 			}
 		b.set_y(b_y, i, j, k);
@@ -365,7 +365,7 @@ __global__ void initialize_ebj_gpu_kernel(VectorFieldView<T> e, VectorFieldView<
 		if(i < nx - 1 && j < ny - 1 && k < nz - 1 && k > 0)
 			for(int q = 0; q < num_lasers; q++) {
 				Vector3 r_vec_local = lasers[q].pos_global_to_local(r_vec_global);
-				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, - T(0.5) * dt);
+				Vector3 b_vec_local = lg_compute_b(lasers[q], r_vec_local, -T(0.5) * dt);
 				b_z += lasers[q].vec_local_to_global(b_vec_local)[2];
 			}
 		b.set_z(b_z, i, j, k);

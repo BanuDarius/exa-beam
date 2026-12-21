@@ -18,7 +18,7 @@
 template <std::floating_point T>
 __device__ __host__ inline T env(T chi, T tau) noexcept {
 	T term = T(4.0) * pi<T> * pi<T> * tau * tau;
-	T x = cuda::std::exp(- chi * chi / term);
+	T x = cuda::std::exp(-chi * chi / term);
 	return x;
 }
 
@@ -64,8 +64,8 @@ __device__ __host__ inline cuda::std::complex<T> lg_compute_u(const Laser<T> &la
 		phi = lg_phi(x, y);
 		T m_t = static_cast<T>(m);
 		
-		amplitude = cuda::std::sqrt(T(2.0)) * w0 * rho / w_z2 * cuda::std::exp(- rho2 / w_z2);
-		phase = - m_t * phi - k * rho2 / (T(2.0) * r_z) + T(2.0) * psi_g;
+		amplitude = cuda::std::sqrt(T(2.0)) * w0 * rho / w_z2 * cuda::std::exp(-rho2 / w_z2);
+		phase = -m_t * phi - k * rho2 / (T(2.0) * r_z) + T(2.0) * psi_g;
 	}
 	
 	T real = amplitude * cuda::std::cos(phase);
@@ -100,7 +100,6 @@ __device__ __host__ inline Vector3<T> lg_compute_e(const Laser<T> &laser, Vector
 		cuda::std::complex<T> I(T(0.0), T(1.0));
 		
 		cuda::std::complex<T> e_term = ampl * (m_t * (x * zeta_y - y * zeta_x) + I * (x * zeta_x + y * zeta_y));
-		
 		e_z -= e_term;
 	}
 	

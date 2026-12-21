@@ -12,7 +12,7 @@ __global__ void hc_push_gpu_kernel(ParticlesView<T> particles, const VectorField
 		Vector3<T> r_vec = particles.get_position(idx);
 		Vector3<T> u_vec = particles.get_velocity(idx);
 		
-		EBVector3<T> eb_vec = cic_gather(r_vec, e, b);
+		Mat3x2<T> eb_vec = cic_gather(r_vec, e, b);
 		Vector3<T> e_vec = eb_vec[0], b_vec = eb_vec[1];
 		
 		Vector3<T> beta = hc_beta(b_vec, dt);
