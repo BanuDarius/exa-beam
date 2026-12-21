@@ -48,7 +48,7 @@ struct Laser {
 		lambda = T(2.0) * pi<T> * c<T> / omega;
 		w0 = lambda * w0_mult;
 		z_r = pi<T> * w0 * w0 / lambda;
-		E0 = omega * m_e<T> * c<T> * a0 / std::abs(e_0<T>);
+		E0 = omega * m_e<T> * c<T> * a0 / cuda::std::abs(e_0<T>);
 		r0 = r0_new * w0;
 		ex_prime = {
 			cuda::std::cos(theta) * cuda::std::cos(phi),
@@ -93,6 +93,7 @@ struct DeviceLasers {
 		return d_lasers[idx];
 	}
 	DeviceLasers(std::span<const Laser<T>> h_lasers) : laser_count(h_lasers.size()) {
+		#pragma omp parallel for schedule(static)
 		for(int i = 0; i < laser_count; i++)
 			d_lasers[i] = h_lasers[i];
 	}
