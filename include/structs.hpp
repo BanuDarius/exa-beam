@@ -109,7 +109,7 @@ struct Particles {
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z, d_ux, d_uy, d_uz, d_gamma, d_w;
 	Particles(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, T n_density, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
 		T ppc = T(1.0);
-		particle_num = num[0] * num[1] * num[2];
+		particle_num = static_cast<std::size_t>(num[0]) * num[1] * num[2];
 		Vector3 dx = {
 			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
 			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
@@ -207,7 +207,7 @@ struct ScalarField {
 	std::unique_ptr<T[], HostMemory<T>> h_v;
 	std::unique_ptr<T[], DeviceMemory<T>> d_v;
 	ScalarField(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
-		field_size = num[0] * num[1] * num[2];
+		field_size = static_cast<std::size_t>(num[0]) * num[1] * num[2];
 		dx = {
 			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
 			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
@@ -276,7 +276,7 @@ struct VectorField {
 	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z;
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z;
 	VectorField(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
-		field_size = num[0] * num[1] * num[2];
+		field_size = static_cast<std::size_t>(num[0]) * num[1] * num[2];
 		dx = {
 			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
 			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
@@ -303,8 +303,7 @@ struct VectorField {
 			transfer_data_cpu_to_gpu(cudaStreamDefault);
 		}
 	}
-	VectorField(const VectorField &other)
-		: field_size(other.field_size), num(other.num), r_max(other.r_max), use_gpu(other.use_gpu), dx(other.dx), inv_dx(other.inv_dx) {
+	VectorField(const VectorField &other) : field_size(other.field_size), num(other.num), r_max(other.r_max), use_gpu(other.use_gpu), dx(other.dx), inv_dx(other.inv_dx) {
 		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
 		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
 		h_z.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
