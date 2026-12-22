@@ -12,7 +12,7 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 	T tf, n_e;
 	Vector3<T> max_dim_mult;
 	cuda::std::array<int, 3> num;
-	int i = 0, steps, substeps, laser_count, use_gpu;
+	int i = 0, steps, substeps, ppc, laser_count, use_gpu;
 	
 	std::string current;
 	std::ifstream input_param(parameters_filename);
@@ -44,12 +44,14 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 			if(input_param >> max_dim_mult[2]) i++;
 		} else if(current == "n_e") {
 			if(input_param >> n_e) i++;
+		} else if(current == "ppc") {
+			if(input_param >> ppc) i++;
 		}
 	}
 	if(i != input_file_count) {
 		std::fprintf(stderr, "Invalid input parameters file!\n"); std::exit(1);
 	}
-	parameters = Parameters(tf, n_e, num, steps, substeps, laser_count, max_dim_mult, static_cast<bool>(use_gpu));
+	parameters = Parameters(tf, n_e, num, steps, substeps, ppc, laser_count, max_dim_mult, static_cast<bool>(use_gpu));
 }
 
 template <std::floating_point T>

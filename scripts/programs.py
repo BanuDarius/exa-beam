@@ -19,6 +19,7 @@ def output_init_files(sim_parameters, lasers):
     
     with open(input_file, "w") as file:
         file.write(f"tf {sim_parameters.tf}\n")
+        file.write(f"ppc {sim_parameters.ppc}\n")
         file.write(f"n_e {sim_parameters.n_e * (bohr_r ** 3)}\n")
         file.write(f"num_x {sim_parameters.num[0]}\n")
         file.write(f"num_y {sim_parameters.num[1]}\n")

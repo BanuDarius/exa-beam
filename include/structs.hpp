@@ -13,6 +13,7 @@
 #include <cuda/std/algorithm>
 
 #include "units.hpp"
+#include "random.hpp"
 #include "cuda_extra.hpp"
 #include "structs_view.hpp"
 #include "math_functions.hpp"
@@ -28,11 +29,11 @@ template <std::floating_point T>
 struct Parameters {
 	T tf, n_e;
 	cuda::std::array<int, 3> num;
-	int steps, substeps, laser_count;
+	int steps, substeps, ppc, laser_count;
 	Vector3<T> max_dim_mult;
 	bool use_gpu;
-	Parameters(T tf_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
-		: tf(tf_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {}
+	Parameters(T tf_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
+		: tf(tf_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {}
 	Parameters() noexcept = default;
 };
 
@@ -93,7 +94,7 @@ struct DeviceLasers {
 		return d_lasers[idx];
 	}
 	DeviceLasers(std::span<const Laser<T>> h_lasers) : laser_count(h_lasers.size()) {
-		#pragma omp parallel for simd schedule(static)
+		#pragma omp parallel for schedule(static)
 		for(int i = 0; i < laser_count; i++)
 			d_lasers[i] = h_lasers[i];
 	}
@@ -104,17 +105,18 @@ template <std::floating_point T>
 struct Particles {
 	cuda::std::array<int, 3> num;
 	Vector3<T> r_max;
+	int ppc;
 	bool use_gpu;
 	std::size_t particle_num;
 	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z, h_ux, h_uy, h_uz, h_gamma, h_w;
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z, d_ux, d_uy, d_uz, d_gamma, d_w;
-	Particles(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, T n_density, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
-		T ppc = T(1.0);
-		particle_num = static_cast<std::size_t>(num[0]) * num[1] * num[2];
+	Particles(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, T n_density, int ppc_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), ppc(ppc_new), use_gpu(use_gpu_new) {
+		int nx = num[0], ny = num[1], nz = num[2];
+		particle_num = static_cast<std::size_t>(nx) * ny * nz * ppc;
 		Vector3 dx = {
-			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
-			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
-			T(2.0) * r_max[2] / static_cast<T>(num[2] - 1)
+			T(2.0) * r_max[0] / static_cast<T>(nx - 1),
+			T(2.0) * r_max[1] / static_cast<T>(ny - 1),
+			T(2.0) * r_max[2] / static_cast<T>(nz - 1)
 		};
 		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
@@ -124,19 +126,20 @@ struct Particles {
 		h_uz.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_gamma.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_w.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
-		#pragma omp parallel for simd collapse(3) schedule(static)
-		for(int k = 0; k < num[2]; k++)
-			for(int j = 0; j < num[1]; j++)
-				for(int i = 0; i < num[0]; i++) {
-					std::size_t idx = grid_idx(i, j, k, num[0], num[1], num[2]);
-					h_gamma[idx] = T(1.0);
-					h_x[idx] = r_max[0] - (static_cast<T>(i) + T(0.5)) * dx[0];
-					h_y[idx] = r_max[1] - (static_cast<T>(j) + T(0.5)) * dx[1];
-					h_z[idx] = r_max[2] - (static_cast<T>(k) + T(0.5)) * dx[2];
-					h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
-					T chi = cuda::std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
-					h_w[idx] = chi * n_density * dx[0] * dx[1] * dx[2] / ppc;
-				}
+		#pragma omp parallel for collapse(3) schedule(static)
+		for(int k = 0; k < nz; k++)
+			for(int j = 0; j < ny; j++)
+				for(int i = 0; i < nx; i++)
+					for(int p = 0; p < ppc; p++) {
+						std::size_t idx = particle_idx(i, j, k, nx, ny, nz, p, ppc);
+						h_gamma[idx] = T(1.0);
+						h_x[idx] = r_max[0] - static_cast<T>(i) * dx[0] + random(T(0.0), dx[0]);
+						h_y[idx] = r_max[1] - static_cast<T>(j) * dx[1] + random(T(0.0), dx[1]);
+						h_z[idx] = r_max[2] - static_cast<T>(k) * dx[2] + random(T(0.0), dx[2]);
+						h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
+						T chi = cuda::std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
+						h_w[idx] = chi * n_density * dx[0] * dx[1] * dx[2] / ppc;
+					}
 		if(use_gpu) {
 			T *raw_d_x = nullptr, *raw_d_y = nullptr, *raw_d_z = nullptr, *raw_d_w = nullptr;
 			T *raw_d_ux = nullptr, *raw_d_uy = nullptr, *raw_d_uz = nullptr, *raw_d_gamma = nullptr;
@@ -192,8 +195,7 @@ struct Particles {
 	ParticlesView<T> get_gpu_view() const noexcept {
 		return ParticlesView<T>(d_x.get(), d_y.get(), d_z.get(), d_ux.get(), d_uy.get(), d_uz.get(), d_gamma.get(), d_w.get(), num, r_max, particle_num);
 	}
-	Particles(const Parameters<T> &parameters, const Laser<T> &laser)
-		: Particles(parameters.num, parameters.max_dim_mult * laser.w0, parameters.n_e, parameters.use_gpu) {}
+	Particles(const Parameters<T> &parameters, const Laser<T> &laser) : Particles(parameters.num, parameters.max_dim_mult * laser.w0, parameters.n_e, parameters.ppc, parameters.use_gpu) {}
 	Particles(Particles &&other) noexcept = default;
 	Particles &operator=(Particles &&other) noexcept = default;
 	~Particles() = default;
@@ -261,8 +263,7 @@ struct ScalarField {
 	ScalarFieldView<T> get_gpu_view() const noexcept {
 		return ScalarFieldView<T>(d_v.get(), num, r_max, dx, inv_dx, field_size);
 	}
-	ScalarField(const Parameters<T> &parameters, const Laser<T> &laser)
-		: ScalarField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
+	ScalarField(const Parameters<T> &parameters, const Laser<T> &laser) : ScalarField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
 	ScalarField(ScalarField &&other) noexcept = default;
 	ScalarField &operator=(ScalarField &&other) noexcept = default;
 	~ScalarField() = default;
@@ -349,8 +350,7 @@ struct VectorField {
 	VectorFieldView<T> get_gpu_view() const noexcept {
 		return VectorFieldView<T>(d_x.get(), d_y.get(), d_z.get(), num, r_max, dx, inv_dx, field_size);
 	}
-	VectorField(const Parameters<T> &parameters, const Laser<T> &laser)
-		: VectorField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
+	VectorField(const Parameters<T> &parameters, const Laser<T> &laser) : VectorField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
 	VectorField(VectorField &&other) noexcept = default;
 	VectorField &operator=(VectorField &&other) noexcept = default;
 	~VectorField() = default;

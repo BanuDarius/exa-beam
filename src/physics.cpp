@@ -179,6 +179,7 @@ void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles
 	ParticlesView particles = particles_data.get_cpu_view();
 	int nx = rho.num[0], ny = rho.num[1], nz = rho.num[2];
 	T qdV = e_0<T> * rho.inv_dx[0] * rho.inv_dx[1] * rho.inv_dx[2];
+	std::size_t particle_num = particles.particle_num;
 	
 	#pragma omp parallel for simd collapse(3) schedule(static)
 	for(int k = 0; k < nz; k++)
@@ -187,7 +188,7 @@ void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles
 				rho.set_field(T(0.0), i, j, k);
 	
 	#pragma omp parallel for schedule(static)
-	for(std::size_t idx = 0; idx < particles.particle_num; idx++) {
+	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		T w = particles.get_weight(idx);
 		if(w == T(0.0)) continue;
 		Vector3 r_vec = particles.get_position(idx);
@@ -236,6 +237,7 @@ T electromagnetic_energy(const VectorField<T> &e_data, const VectorField<T> &b_d
 	T energy_em = T(0.0);
 	T dV = e.dx[0] * e.dx[1] * e.dx[2];
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
+	
 	#pragma omp parallel for simd collapse(3) schedule(static) reduction(+:energy_em)
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
@@ -252,6 +254,7 @@ T kinetic_energy(const Particles<T> &particle_data) noexcept {
 	
 	T energy_kin = T(0.0);
 	std::size_t particle_num = particles.particle_num;
+	
 	#pragma omp parallel for simd schedule(static) reduction(+:energy_kin)
 	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		T w = particles.get_weight(idx);
@@ -269,6 +272,7 @@ T gauss_law(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const 
 	T sum = T(0.0);
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2], num_points = (nx - 2) * (ny - 2) * (nz - 2);
 	T inv_dx = e.inv_dx[0], inv_dy = e.inv_dx[1], inv_dz = e.inv_dx[2];
+	
 	#pragma omp parallel for simd collapse(3) schedule(static) reduction(+:sum)
 	for(int k = 1; k < nz - 1; k++)
 		for(int j = 1; j < ny - 1; j++)
@@ -296,7 +300,7 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 	T dx = e.dx[0], dy = e.dx[1], dz = e.dx[2];
 	T r_max_x = e.r_max[0], r_max_y = e.r_max[1], r_max_z = e.r_max[2];
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2], num_lasers = lasers.size();
-	#pragma omp parallel for simd collapse(3) schedule(static)
+	#pragma omp parallel for collapse(3) schedule(static)
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)
 			for(int i = 0; i < nx; i++) {

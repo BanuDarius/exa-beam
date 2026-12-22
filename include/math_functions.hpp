@@ -12,9 +12,13 @@ template <std::floating_point T> using Vector3 = cuda::std::array<T, 3>;
 template <std::floating_point T> using Mat3x2 = cuda::std::array<cuda::std::array<T, 3>, 2>;
 template <std::floating_point T> using Mat2x2 = cuda::std::array<cuda::std::array<T, 2>, 2>;
 
-__device__ __host__ constexpr std::size_t grid_idx(int i, int j, int k, int nx, int ny, int nz) noexcept {
+__device__ __host__ inline std::size_t grid_idx(int i, int j, int k, int nx, int ny, int nz) noexcept {
 	(void)nz;
 	return (static_cast<std::size_t>(k) * nx * ny) + (static_cast<std::size_t>(j) * nx) + static_cast<std::size_t>(i);
+}
+
+__device__ __host__ inline std::size_t particle_idx(int i, int j, int k, int nx, int ny, int nz, int p, int ppc) noexcept {
+	return grid_idx(i, j, k, nx, ny, nz) * ppc + p;
 }
 
 template <std::floating_point T>
@@ -24,7 +28,7 @@ __device__ __host__ inline T dot(Vector3<T> a, Vector3<T> b) noexcept {
 
 template <std::floating_point T>
 __device__ __host__ inline T magnitude(Vector3<T> a) noexcept {
-	return cuda::std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+	return cuda::std::sqrt(dot(a, a));
 }
 
 template <std::floating_point T>

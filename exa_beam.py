@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT
 
 import numpy as np
-#import scripts.render as render
 import scripts.sim_init as sim_init
 import scripts.programs as programs
 import scripts.plot as plot
@@ -10,9 +9,10 @@ import scripts.plot as plot
 use_gpu = True
 use_floats = True
 
+ppc = 4
 steps = 4000
 substeps = 200
-num = [ 192, 192, 768 ]
+num = [ 128, 128, 768 ]
 max_dim_mult = [ 3.0, 3.0, 8.0 ]
 
 n_e_cm3 = 1e19
@@ -34,7 +34,7 @@ zeta_x = [ 1.0, 0.0 ]
 zeta_y = [ 0.0, 0.0 ]
 
 if __name__ == "__main__":
-    sim_parameters = sim_init.SimParameters(tf, n_e_cm3, steps, substeps, num, max_dim_mult, use_gpu, use_floats)
+    sim_parameters = sim_init.SimParameters(tf, n_e_cm3, steps, substeps, num, max_dim_mult, ppc, use_gpu, use_floats)
     
     lasers = [
         sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, omega, tau, psi),
@@ -45,6 +45,5 @@ if __name__ == "__main__":
     
     plot.plot_gauss_law()
     plot.plot_total_energy()
-    #render.render_paraview()
     
     print("Exa-Beam finished!\a")

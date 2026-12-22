@@ -8,7 +8,7 @@
 #include <concepts>
 
 constexpr int max_lasers = 16;
-constexpr int input_file_count = 12;
+constexpr int input_file_count = 13;
 constexpr int input_laser_count = 16;
 
 template <std::floating_point T> constexpr T m_e = T(1.0);
