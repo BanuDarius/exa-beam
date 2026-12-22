@@ -43,11 +43,13 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	for(int step = 0; step < steps; step++) {
 		if(use_gpu) {
 			hc_push_gpu(particles_data, e_data, b_data, dt);
+			check_escaped_domain_gpu(particles_data);
 			ez_deposit_current_gpu(j_data, particles_data, dt);
 			fdtd_update_b_gpu(b_data, e_data, dt);
 			fdtd_update_e_gpu(e_data, b_data, j_data, dt);
 		} else {
 			hc_push(particles_data, e_data, b_data, dt);
+			check_escaped_domain(particles_data);
 			ez_deposit_current(j_data, particles_data, dt);
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);

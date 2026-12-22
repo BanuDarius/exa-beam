@@ -1,10 +1,6 @@
 // Copyright (c) 2026 Banu Darius-Matei
 // SPDX-License-Identifier: MIT
 
-#include <cuda/std/cmath>
-#include <cuda/std/array>
-#include <cuda/std/algorithm>
-
 #include "physics.hpp"
 #include "math_functions.hpp"
 #include "laguerre_gauss.hpp"
@@ -140,13 +136,13 @@ void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_da
 		Vector3 xi_old = (r_old + J.r_max) * J.inv_dx;
 		Vector3 xi_new = (r_new + J.r_max) * J.inv_dx;
 		
-		Vector3 index_old = { cuda::std::floor(xi_old[0]), cuda::std::floor(xi_old[1]), cuda::std::floor(xi_old[2]) };
-		Vector3 index_new = { cuda::std::floor(xi_new[0]), cuda::std::floor(xi_new[1]), cuda::std::floor(xi_new[2]) };
+		Vector3 index_old = { std::floor(xi_old[0]), std::floor(xi_old[1]), std::floor(xi_old[2]) };
+		Vector3 index_new = { std::floor(xi_new[0]), std::floor(xi_new[1]), std::floor(xi_new[2]) };
 		
 		Vector3 xi_relay = {
-			(index_old[0] == index_new[0]) ? xi_new[0] : cuda::std::max(index_old[0], index_new[0]),
-			(index_old[1] == index_new[1]) ? xi_new[1] : cuda::std::max(index_old[1], index_new[1]),
-			(index_old[2] == index_new[2]) ? xi_new[2] : cuda::std::max(index_old[2], index_new[2])
+			(index_old[0] == index_new[0]) ? xi_new[0] : std::max(index_old[0], index_new[0]),
+			(index_old[1] == index_new[1]) ? xi_new[1] : std::max(index_old[1], index_new[1]),
+			(index_old[2] == index_new[2]) ? xi_new[2] : std::max(index_old[2], index_new[2])
 		};
 		
 		Vector3 one = { T(1.0), T(1.0), T(1.0) };
@@ -191,16 +187,13 @@ void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles
 	for(std::size_t idx = 0; idx < particle_num; idx++) {
 		T w = particles.get_weight(idx);
 		if(w == T(0.0)) continue;
-		Vector3 r_vec = particles.get_position(idx);
 		
+		Vector3 r_vec = particles.get_position(idx);
 		Vector3 xi = (r_vec + rho.r_max) * rho.inv_dx;
-		Vector3 base_index = { cuda::std::floor(xi[0]), cuda::std::floor(xi[1]), cuda::std::floor(xi[2]) };
-		if(base_index[0] < T(0.0) || base_index[0] >= static_cast<T>(nx - 1)
-			|| base_index[1] < T(0.0) || base_index[1] >= static_cast<T>(ny - 1)
-			|| base_index[2] < T(0.0) || base_index[2] >= static_cast<T>(nz - 1)) continue;
-		Vector3 delta = xi - base_index;
+		Vector3 base_index = { std::floor(xi[0]), std::floor(xi[1]), std::floor(xi[2]) };
 		
 		Vector3 one = { T(1.0), T(1.0), T(1.0) };
+		Vector3 delta = xi - base_index;
 		Vector3 w0 = one - delta;
 		Vector3 w1 = delta;
 		
@@ -227,6 +220,22 @@ void cic_scatter_density(ScalarField<T> &rho_data, const Particles<T> &particles
 		rho.atomic_add(w101, i0 + 1, j0, k0 + 1);
 		rho.atomic_add(w011, i0, j0 + 1, k0 + 1);
 		rho.atomic_add(w111, i0 + 1, j0 + 1, k0 + 1);
+	}
+}
+
+template <std::floating_point T>
+void check_escaped_domain(Particles<T> &particles_data) noexcept {
+	ParticlesView particles = particles_data.get_cpu_view();
+	std::size_t particle_num = particles.particle_num;
+	T r_max_x = particles.r_max[0], r_max_y = particles.r_max[1], r_max_z = particles.r_max[2];
+	
+	#pragma omp parallel for simd schedule(static)
+	for(std::size_t idx = 0; idx < particle_num; idx++) {
+		T w = particles.get_weight(idx);
+		if(w == T(0.0)) continue;
+		
+		Vector3 r_vec = particles.get_position(idx);
+		if(std::abs(r_vec[0]) >= r_max_x || std::abs(r_vec[1]) >= r_max_y || std::abs(r_vec[2]) >= r_max_z) particles.set_weight(T(0.0), idx);
 	}
 }
 
@@ -290,7 +299,7 @@ T gauss_law(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const 
 				T diff = divE - rho_c;
 				sum += diff * diff;
 			}
-	return cuda::std::sqrt(sum / static_cast<T>(num_points));
+	return std::sqrt(sum / static_cast<T>(num_points));
 }
 
 template <std::floating_point T>
@@ -378,6 +387,7 @@ template void fdtd_update_b<double>(VectorField<double> &b_data, const VectorFie
 template void fdtd_update_e<double>(VectorField<double> &e_data, const VectorField<double> &b_data, const VectorField<double> &j_data, double dt) noexcept;
 template void ez_deposit_current<double>(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density<double>(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
+template void check_escaped_domain<double>(Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy<double>(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
 template double kinetic_energy<double>(const Particles<double> &particle_data) noexcept;
 template double gauss_law<double>(const VectorField<double> &e_data, const ScalarField<double> &rho_data, const ScalarField<double> &rho0_data) noexcept;
@@ -388,6 +398,7 @@ template void fdtd_update_b<float>(VectorField<float> &b_data, const VectorField
 template void fdtd_update_e<float>(VectorField<float> &e_data, const VectorField<float> &b_data, const VectorField<float> &j_data, float dt) noexcept;
 template void ez_deposit_current<float>(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density<float>(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
+template void check_escaped_domain<float>(Particles<float> &particles_data) noexcept;
 template float electromagnetic_energy<float>(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
 template float kinetic_energy(const Particles<float> &particle_data) noexcept;
 template float gauss_law<float>(const VectorField<float> &e_data, const ScalarField<float> &rho_data, const ScalarField<float> &rho0_data) noexcept;

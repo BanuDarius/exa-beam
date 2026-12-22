@@ -64,6 +64,14 @@ struct ParticlesView {
 			gamma[idx] = gamma_v;
 		#endif
 	}
+	__device__ __host__ inline void set_weight(T w_v, std::size_t idx) noexcept {
+		#if !defined(__CUDA_ARCH__)
+			T *__restrict__ ptr_w = std::assume_aligned<mem_align>(w);
+			ptr_w[idx] = w_v;
+		#else
+			w[idx] = w_v;
+		#endif
+	}
 	__device__ __host__ inline void set_position(const Vector3<T> r_vec, std::size_t idx) noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_x = std::assume_aligned<mem_align>(x);

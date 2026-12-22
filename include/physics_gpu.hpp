@@ -13,6 +13,7 @@ template <std::floating_point T> void fdtd_update_b_gpu(VectorField<T> &b_data, 
 template <std::floating_point T> void fdtd_update_e_gpu(VectorField<T> &e_data, const VectorField<T> &b_data, const VectorField<T> &j_data, T dt) noexcept;
 template <std::floating_point T> void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept;
 template <std::floating_point T> void cic_scatter_density_gpu(ScalarField<T> &rho_data, const Particles<T> &particles_data) noexcept;
+template <std::floating_point T> void check_escaped_domain_gpu(Particles<T> &particles_data) noexcept;
 template <std::floating_point T> T electromagnetic_energy_gpu(const VectorField<T> &e_data, const VectorField<T> &b_data) noexcept;
 template <std::floating_point T> T kinetic_energy_gpu(const Particles<T> &particles_data) noexcept;
 template <std::floating_point T> T gauss_law_gpu(const VectorField<T> &e_data, const ScalarField<T> &rho_data, const ScalarField<T> &rho0_data) noexcept;
