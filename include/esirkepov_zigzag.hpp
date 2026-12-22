@@ -64,8 +64,7 @@ __device__ __host__ inline void ez_sum_j(VectorFieldView<T> &J, const Mat2x2<T> 
     int i0 = static_cast<int>(index[0]);
     int j0 = static_cast<int>(index[1]);
     int k0 = static_cast<int>(index[2]);
-    if(i0 < 0 || i0 >= J.num[0] - 1 || j0 < 0 || j0 >= J.num[1] - 1 || k0 < 0 || k0 >= J.num[2] - 1)
-        return;
+    if(i0 < 0 || i0 >= J.num[0] - 1 || j0 < 0 || j0 >= J.num[1] - 1 || k0 < 0 || k0 >= J.num[2] - 1) return;
     if(dxi[0] != T(0.0))
         for(int j = 0; j < 2; j++)
             for(int i = 0; i < 2; i++)
