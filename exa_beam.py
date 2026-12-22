@@ -17,7 +17,7 @@ max_dim_mult = [ 3.0, 3.0, 8.0 ]
 
 n_e_cm3 = 1e19
 p = 0
-m = 0
+m = 1
 a0 = 0.5
 tau = 8.0
 omega = 0.057
