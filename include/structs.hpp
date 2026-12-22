@@ -6,11 +6,11 @@
 
 #include <span>
 #include <concepts>
+#include <algorithm>
 
 #include <cuda_runtime.h>
 #include <cuda/std/array>
 #include <cuda/std/complex>
-#include <cuda/std/algorithm>
 
 #include "units.hpp"
 #include "cuda_extra.hpp"
@@ -41,22 +41,22 @@ struct Laser {
 		lambda = T(2.0) * pi<T> * c<T> / omega;
 		w0 = lambda * w0_mult;
 		z_r = pi<T> * w0 * w0 / lambda;
-		E0 = omega * m_e<T> * c<T> * a0 / cuda::std::abs(e_0<T>);
+		E0 = omega * m_e<T> * c<T> * a0 / std::abs(e_0<T>);
 		r0 = r0_new * w0;
 		ex_prime = {
-			cuda::std::cos(theta) * cuda::std::cos(phi),
-			cuda::std::cos(theta) * cuda::std::sin(phi),
-			-cuda::std::sin(theta)
+			std::cos(theta) * std::cos(phi),
+			std::cos(theta) * std::sin(phi),
+			-std::sin(theta)
 		};
 		ey_prime = {
-			-cuda::std::sin(phi),
-			cuda::std::cos(phi),
+			-std::sin(phi),
+			std::cos(phi),
 			T(0.0)
 		};
 		ez_prime = {
-			cuda::std::sin(theta) * cuda::std::cos(phi),
-			cuda::std::sin(theta) * cuda::std::sin(phi),
-			cuda::std::cos(theta)
+			std::sin(theta) * std::cos(phi),
+			std::sin(theta) * std::sin(phi),
+			std::cos(theta)
 		};
 	}
 	__device__ __host__ Vector3<T> pos_global_to_local(Vector3<T> r_vec_global) const noexcept {
@@ -129,7 +129,7 @@ struct Particles {
 						h_y[idx] = -r_max[1] + static_cast<T>(j) * dx[1] + dx[1] * p / ppc;
 						h_z[idx] = -r_max[2] + static_cast<T>(k) * dx[2] + dx[2] * p / ppc;
 						h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
-						T chi = cuda::std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
+						T chi = std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
 						h_w[idx] = chi * n_density * dx[0] * dx[1] * dx[2] / ppc;
 					}
 		if(use_gpu) {
