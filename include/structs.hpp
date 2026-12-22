@@ -13,17 +13,9 @@
 #include <cuda/std/algorithm>
 
 #include "units.hpp"
-#include "random.hpp"
 #include "cuda_extra.hpp"
 #include "structs_view.hpp"
 #include "math_functions.hpp"
-
-struct DataVTK;
-template <std::floating_point T> struct Laser;
-template <std::floating_point T> struct Parameters;
-template <std::floating_point T> struct ScalarField;
-template <std::floating_point T> struct VectorField;
-template <std::floating_point T> struct ComplexScalarField;
 
 template <std::floating_point T>
 struct Parameters {
@@ -133,9 +125,9 @@ struct Particles {
 					for(int p = 0; p < ppc; p++) {
 						std::size_t idx = particle_idx(i, j, k, nx, ny, nz, p, ppc);
 						h_gamma[idx] = T(1.0);
-						h_x[idx] = r_max[0] - static_cast<T>(i) * dx[0] + random(T(0.0), dx[0]);
-						h_y[idx] = r_max[1] - static_cast<T>(j) * dx[1] + random(T(0.0), dx[1]);
-						h_z[idx] = r_max[2] - static_cast<T>(k) * dx[2] + random(T(0.0), dx[2]);
+						h_x[idx] = -r_max[0] + static_cast<T>(i) * dx[0] + dx[0] * p / ppc;
+						h_y[idx] = -r_max[1] + static_cast<T>(j) * dx[1] + dx[1] * p / ppc;
+						h_z[idx] = -r_max[2] + static_cast<T>(k) * dx[2] + dx[2] * p / ppc;
 						h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
 						T chi = cuda::std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
 						h_w[idx] = chi * n_density * dx[0] * dx[1] * dx[2] / ppc;
