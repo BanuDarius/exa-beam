@@ -74,7 +74,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			std::ofstream output_fields(filename_data, std::ios::binary);
 			if(!output_fields) { std::fprintf(stderr, "Cannot open output fields file!\n"); return; }
 			
-			cudaDeviceSynchronize();
+			CUDA_CHECK(cudaDeviceSynchronize());
 			output_vtk_header(output_fields, e_data);
 			output_vtk_vector_field(output_fields, vtk_fields, e_data, "E");
 			output_vtk_vector_field(output_fields, vtk_fields, b_data, "B");
