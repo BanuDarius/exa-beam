@@ -5,7 +5,7 @@
 #SBATCH --error=errors-%j.txt
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=64
+#SBATCH --cpus-per-task=128
 #SBATCH --gres=gpu:1
 #SBATCH --mem=256G
 #SBATCH --time=02:00:00

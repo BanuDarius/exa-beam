@@ -40,7 +40,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 		initialize_ebj(e_data, b_data, j_data, lasers, dt);
 		cic_scatter_density(rho0_data, particles_data);
 	}
-	for(int step = 0; step < steps; step++) {
+	for(int step = 0; step <= steps; step++) {
 		if(use_gpu) {
 			hc_push_gpu(particles_data, e_data, b_data, dt);
 			ez_deposit_current_gpu(j_data, particles_data, dt);

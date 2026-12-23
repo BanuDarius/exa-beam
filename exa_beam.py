@@ -9,10 +9,10 @@ import scripts.plot as plot
 use_gpu = True
 use_floats = True
 
-ppc = 4
+ppc = 1
 steps = 4000
 substeps = 200
-num = [ 128, 128, 768 ]
+num = [ 128, 128, 512 ]
 max_dim_mult = [ 3.0, 3.0, 8.0 ]
 
 n_e_cm3 = 1e19
