@@ -16,19 +16,25 @@ constexpr int threads_3d_nz = 1;
 constexpr int threads_1d_nx = 256;
 
 template <std::floating_point T> struct DeviceMemory {
-	void operator()(T *ptr) noexcept {
-		if(ptr) cudaFree(ptr);
+	void operator()(T *ptr) const noexcept {
+		if(ptr) {
+			cudaError_t err = cudaFree(ptr);
+			if(err != cudaSuccess) std::fprintf(stderr, "Failed to free GPU memory!\n");
+		}
 	}
 };
 
 template <typename T> struct DeviceMemoryGeneric {
-	void operator()(T *ptr) noexcept {
-		if(ptr) cudaFree(ptr);
+	void operator()(T *ptr) const noexcept {
+		if(ptr) {
+			cudaError_t err = cudaFree(ptr);
+			if(err != cudaSuccess) std::fprintf(stderr, "Failed to free GPU memory!\n");
+		}
 	}
 };
 
 template <std::floating_point T> struct HostMemory {
-	void operator()(T *ptr) noexcept {
+	void operator()(T *ptr) const noexcept {
 		if(ptr) { 
 			cudaError_t err = cudaHostUnregister(ptr);
 			if(err == cudaErrorHostMemoryNotRegistered) cudaGetLastError();
@@ -38,7 +44,7 @@ template <std::floating_point T> struct HostMemory {
 };
 
 template <typename T> struct HostMemoryGeneric {
-	void operator()(T *ptr) noexcept {
+	void operator()(T *ptr) const noexcept {
 		if(ptr) { 
 			cudaError_t err = cudaHostUnregister(ptr);
 			if(err == cudaErrorHostMemoryNotRegistered) cudaGetLastError();

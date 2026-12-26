@@ -222,27 +222,6 @@ struct ScalarField {
 			transfer_data_cpu_to_gpu(cudaStreamDefault);
 		}
 	}
-	ScalarField(const ScalarField &other)
-		: field_size(other.field_size), num(other.num), r_max(other.r_max), use_gpu(other.use_gpu), dx(other.dx), inv_dx(other.inv_dx) {
-		h_v.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
-		#pragma omp parallel for simd schedule(static)
-		for(std::size_t i = 0; i < field_size; i++)
-			h_v[i] = other.h_v[i];
-		if(use_gpu) {
-			T *raw_d_v = nullptr;
-			CUDA_CHECK(cudaMalloc(&raw_d_v, field_size * sizeof(T)));
-			d_v.reset(raw_d_v);
-			
-			CUDA_CHECK(cudaHostRegister(h_v.get(), field_size * sizeof(T), cudaHostRegisterDefault));
-			CUDA_CHECK(cudaMemcpy(d_v.get(), other.d_v.get(), field_size * sizeof(T), cudaMemcpyDeviceToDevice));
-		}
-	}
-	ScalarField &operator=(const ScalarField &other) {
-		if(this == &other) return *this;
-		ScalarField field(other);
-		*this = std::move(field);
-		return *this;
-	}
 	void transfer_data_cpu_to_gpu(cudaStream_t stream) noexcept {
 		CUDA_CHECK(cudaMemcpyAsync(d_v.get(), h_v.get(), field_size * sizeof(T), cudaMemcpyHostToDevice, stream));
 	}
@@ -296,35 +275,6 @@ struct VectorField {
 			CUDA_CHECK(cudaHostRegister(h_z.get(), field_size * sizeof(T), cudaHostRegisterDefault));
 			transfer_data_cpu_to_gpu(cudaStreamDefault);
 		}
-	}
-	VectorField(const VectorField &other) : field_size(other.field_size), num(other.num), r_max(other.r_max), use_gpu(other.use_gpu), dx(other.dx), inv_dx(other.inv_dx) {
-		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
-		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
-		h_z.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
-		#pragma omp parallel for simd schedule(static)
-		for(std::size_t i = 0; i < field_size; i++) {
-			h_x[i] = other.h_x[i]; h_y[i] = other.h_y[i]; h_z[i] = other.h_z[i];
-		}
-		if(use_gpu) {
-			T *raw_x = nullptr, *raw_y = nullptr, *raw_z = nullptr;
-			CUDA_CHECK(cudaMalloc(&raw_x, field_size * sizeof(T)));
-			CUDA_CHECK(cudaMalloc(&raw_y, field_size * sizeof(T)));
-			CUDA_CHECK(cudaMalloc(&raw_z, field_size * sizeof(T)));
-			d_x.reset(raw_x); d_y.reset(raw_y); d_z.reset(raw_z);
-			
-			CUDA_CHECK(cudaHostRegister(h_x.get(), field_size * sizeof(T), cudaHostRegisterDefault));
-			CUDA_CHECK(cudaHostRegister(h_y.get(), field_size * sizeof(T), cudaHostRegisterDefault));
-			CUDA_CHECK(cudaHostRegister(h_z.get(), field_size * sizeof(T), cudaHostRegisterDefault));
-			CUDA_CHECK(cudaMemcpy(d_x.get(), other.d_x.get(), field_size * sizeof(T), cudaMemcpyDeviceToDevice));
-			CUDA_CHECK(cudaMemcpy(d_y.get(), other.d_y.get(), field_size * sizeof(T), cudaMemcpyDeviceToDevice));
-			CUDA_CHECK(cudaMemcpy(d_z.get(), other.d_z.get(), field_size * sizeof(T), cudaMemcpyDeviceToDevice));
-		}
-	}
-	VectorField &operator=(const VectorField &other) {
-		if(this == &other) return *this;
-		VectorField field(other);
-		*this = std::move(field);
-		return *this;
 	}
 	void transfer_data_cpu_to_gpu(cudaStream_t stream) noexcept {
 		CUDA_CHECK(cudaMemcpyAsync(d_x.get(), h_x.get(), field_size * sizeof(T), cudaMemcpyHostToDevice, stream));

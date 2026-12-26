@@ -12,7 +12,7 @@ use_floats = True
 ppc = 1
 steps = 4000
 substeps = 200
-num = [ 128, 128, 512 ]
+num = [ 128, 128, 768 ]
 max_dim_mult = [ 3.0, 3.0, 8.0 ]
 
 n_e_cm3 = 1e19
