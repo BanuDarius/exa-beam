@@ -10,7 +10,7 @@ use_gpu = True
 use_floats = True
 
 ppc = 1
-steps = 4000
+steps = 2000
 substeps = 200
 num = [ 128, 128, 768 ]
 max_dim_mult = [ 3.0, 3.0, 8.0 ]
@@ -41,6 +41,7 @@ if __name__ == "__main__":
         sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, -m, w0_mult, 1.05 * omega, tau, psi)
     ]
     
+    programs.check_parameters(sim_parameters, lasers)
     programs.run_simulation(sim_parameters, lasers)
     
     plot.plot_gauss_law()

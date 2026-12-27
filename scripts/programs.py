@@ -6,6 +6,7 @@ import numpy as np
 from pathlib import Path
 
 bohr_r = 5.291772109e-9
+c = 137.036
 
 MAIN_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = MAIN_DIR.parent
@@ -51,6 +52,20 @@ def output_init_files(sim_parameters, lasers):
             file.write(f"zeta_y_real {lasers[i].zeta_y[0]}\n")
             file.write(f"zeta_y_imag {lasers[i].zeta_y[1]}\n")
             
+def check_parameters(sim_parameters, lasers):
+    lambda_0 = 2.0 * np.pi * c / lasers[0].omega
+    r_max = np.array(sim_parameters.max_dim_mult) * np.array(lasers[0].w0_mult) * lambda_0
+    dx = 2.0 * r_max / ( np.array(sim_parameters.num) - 1 )
+    dt = sim_parameters.t_f / sim_parameters.steps 
+    cfl = c * dt * np.sqrt(np.sum(dx ** (-2.0)))
+    cells_per_lambda = lambda_0 / dx
+    print("Parameters check:")
+    print(f"CFL: {cfl:0.3f}")
+    print(f"Cells per wavelength: {cells_per_lambda[0]:0.1f}, {cells_per_lambda[1]:0.1f}, {cells_per_lambda[2]:0.1f}")
+    if(cfl > 0.9 or np.min(cells_per_lambda) < 4):
+        print("Simulation will be physically incorrect, improve spatial or temporal resolution.")
+        #exit(1)
+    
 def run_simulation(sim_parameters, lasers):
     output_init_files(sim_parameters, lasers)
     
