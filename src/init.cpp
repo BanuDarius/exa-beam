@@ -9,7 +9,7 @@
 
 template <std::floating_point T>
 void read_input_file(const std::string &parameters_filename, Parameters<T> &parameters) {
-	T tf, n_e;
+	T t_f, n_e;
 	Vector3<T> max_dim_mult;
 	cuda::std::array<int, 3> num;
 	int i = 0, steps, substeps, ppc, laser_count, use_gpu;
@@ -20,8 +20,8 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 		std::fprintf(stderr, "Cannot open input parameters file!\n"); std::exit(1);
 	}
 	while(input_param >> current) {
-		if(current == "tf") {
-			if(input_param >> tf) i++;
+		if(current == "t_f") {
+			if(input_param >> t_f) i++;
 		} else if(current == "steps") {
 			if(input_param >> steps) i++;
 		} else if(current == "num_x") {
@@ -51,7 +51,7 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 	if(i != input_file_count) {
 		std::fprintf(stderr, "Invalid input parameters file!\n"); std::exit(1);
 	}
-	parameters = Parameters(tf, n_e, num, steps, substeps, ppc, laser_count, max_dim_mult, static_cast<bool>(use_gpu));
+	parameters = Parameters(t_f, n_e, num, steps, substeps, ppc, laser_count, max_dim_mult, static_cast<bool>(use_gpu));
 }
 
 template <std::floating_point T>

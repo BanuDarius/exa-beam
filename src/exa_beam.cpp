@@ -21,7 +21,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	int steps = parameters.steps, substeps = parameters.substeps;
 	cuda::std::array<float, 3> diagnostics;
 	bool use_gpu = parameters.use_gpu;
-	T dt = parameters.tf / steps;
+	T dt = parameters.t_f / steps;
 	
 	std::string filename_diagnostics = std::format("{}/diagnostics.bin", output_directory);
 	std::ofstream output_diagnostics(filename_diagnostics, std::ios::binary);

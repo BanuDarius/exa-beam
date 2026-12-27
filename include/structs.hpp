@@ -19,13 +19,13 @@
 
 template <std::floating_point T>
 struct Parameters {
-	T tf, n_e;
+	T t_f, n_e;
 	cuda::std::array<int, 3> num;
 	int steps, substeps, ppc, laser_count;
 	Vector3<T> max_dim_mult;
 	bool use_gpu;
-	Parameters(T tf_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
-		: tf(tf_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {}
+	Parameters(T t_f_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
+		: t_f(t_f_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {}
 	Parameters() noexcept = default;
 };
 

@@ -18,7 +18,7 @@ def output_init_files(sim_parameters, lasers):
     laser_count = len(lasers)
     
     with open(input_file, "w") as file:
-        file.write(f"tf {sim_parameters.tf}\n")
+        file.write(f"t_f {sim_parameters.t_f}\n")
         file.write(f"ppc {sim_parameters.ppc}\n")
         file.write(f"n_e {sim_parameters.n_e * (bohr_r ** 3)}\n")
         file.write(f"num_x {sim_parameters.num[0]}\n")

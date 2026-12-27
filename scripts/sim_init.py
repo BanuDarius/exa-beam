@@ -9,8 +9,8 @@ INPUT_DIR = PROJECT_ROOT / "input"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 
 class SimParameters():
-    def __init__(self, tf, n_e, steps, substeps, num, max_dim_mult, ppc, use_gpu, use_floats):
-        self.tf = tf
+    def __init__(self, t_f, n_e, steps, substeps, num, max_dim_mult, ppc, use_gpu, use_floats):
+        self.t_f = t_f
         self.n_e = n_e
         self.ppc = ppc
         self.num = num
