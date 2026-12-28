@@ -37,8 +37,8 @@ if __name__ == "__main__":
     sim_parameters = sim_init.SimParameters(t_f, n_e_cm3, steps, substeps, num, max_dim_mult, ppc, use_gpu, use_floats)
     
     lasers = [
-        sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, 0.95 * omega, tau, psi),
-        sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, -m, w0_mult, 1.05 * omega, tau, psi)
+        sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, omega, tau, psi),
+        #sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, -m, w0_mult, 1.05 * omega, tau, psi)
     ]
     
     programs.check_parameters(sim_parameters, lasers)
