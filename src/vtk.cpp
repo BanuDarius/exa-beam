@@ -121,14 +121,14 @@ void output_vtk_particles(std::ofstream &output_file, const DataVTK &data_vtk, c
 	output_file.write(reinterpret_cast<const char*>(vtk_vector), 3 * particle_num * sizeof(uint32_t));
 }
 
-template void output_vtk_header<double>(std::ofstream &output_file, const ScalarField<double> &field);
-template void output_vtk_header<double>(std::ofstream &output_file, const VectorField<double> &field);
-template void output_vtk_scalar_field<double>(std::ofstream &output_file, const DataVTK &data_vtk, const ScalarField<double> &field, const std::string &name);
-template void output_vtk_vector_field<double>(std::ofstream &output_file, const DataVTK &data_vtk, const VectorField<double> &field, const std::string &name);
-template void output_vtk_particles<double>(std::ofstream &output_file, const DataVTK &data_vtk, const Particles<double> &particles_data);
+template void output_vtk_header(std::ofstream &output_file, const ScalarField<double> &field);
+template void output_vtk_header(std::ofstream &output_file, const VectorField<double> &field);
+template void output_vtk_scalar_field(std::ofstream &output_file, const DataVTK &data_vtk, const ScalarField<double> &field, const std::string &name);
+template void output_vtk_vector_field(std::ofstream &output_file, const DataVTK &data_vtk, const VectorField<double> &field, const std::string &name);
+template void output_vtk_particles(std::ofstream &output_file, const DataVTK &data_vtk, const Particles<double> &particles_data);
 
-template void output_vtk_header<float>(std::ofstream &output_file, const ScalarField<float> &field);
-template void output_vtk_header<float>(std::ofstream &output_file, const VectorField<float> &field);
-template void output_vtk_scalar_field<float>(std::ofstream &output_file, const DataVTK &data_vtk, const ScalarField<float> &field, const std::string &name);
-template void output_vtk_vector_field<float>(std::ofstream &output_file, const DataVTK &data_vtk, const VectorField<float> &field, const std::string &name);
-template void output_vtk_particles<float>(std::ofstream &output_file, const DataVTK &data_vtk, const Particles<float> &particles_data);
+template void output_vtk_header(std::ofstream &output_file, const ScalarField<float> &field);
+template void output_vtk_header(std::ofstream &output_file, const VectorField<float> &field);
+template void output_vtk_scalar_field(std::ofstream &output_file, const DataVTK &data_vtk, const ScalarField<float> &field, const std::string &name);
+template void output_vtk_vector_field(std::ofstream &output_file, const DataVTK &data_vtk, const VectorField<float> &field, const std::string &name);
+template void output_vtk_particles(std::ofstream &output_file, const DataVTK &data_vtk, const Particles<float> &particles_data);

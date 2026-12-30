@@ -49,6 +49,6 @@ void hc_push_gpu(Particles<T> &particles_data, const VectorField<T> &e_data, con
 	CUDA_CHECK(cudaGetLastError());
 }
 
-template void hc_push_gpu<double>(Particles<double> &particles_data, const VectorField<double> &e_data, const VectorField<double> &b_data, double dt) noexcept;
+template void hc_push_gpu(Particles<double> &particles_data, const VectorField<double> &e_data, const VectorField<double> &b_data, double dt) noexcept;
 
-template void hc_push_gpu<float>(Particles<float> &particles_data, const VectorField<float> &e_data, const VectorField<float> &b_data, float dt) noexcept;
+template void hc_push_gpu(Particles<float> &particles_data, const VectorField<float> &e_data, const VectorField<float> &b_data, float dt) noexcept;

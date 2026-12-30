@@ -11,8 +11,10 @@
 
 #include "vtk.hpp"
 #include "init.hpp"
+#include "fdtd.hpp"
 #include "structs.hpp"
 #include "physics.hpp"
+#include "fdtd_gpu.hpp"
 #include "physics_gpu.hpp"
 #include "higuera_cary.hpp"
 
@@ -54,6 +56,9 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
 		moving_window.move();
+		if(moving_window.will_shift) {
+			offset_fields(e_data, b_data, j_data, moving_window);
+		}
 		if(step % substeps == 0) {
 			if(use_gpu) {
 				cic_scatter_density_gpu(rho_data, particles_data);

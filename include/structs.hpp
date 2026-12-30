@@ -278,12 +278,13 @@ struct VectorField {
 
 template <std::floating_point T>
 struct MovingWindow {
-	int n_shift = 0;
+	int n_shift = 0, cell_shift;
 	bool will_shift = false;
 	T z_acc = T(0.0), v_w, z_shift, dt;
 	MovingWindow(const Parameters<T> &parameters) : dt(parameters.dt) {
+		cell_shift = 8;
 		v_w = T(0.99) * c<T>;
-		z_shift = 8 * parameters.dx[2];
+		z_shift = cell_shift * parameters.dx[2];
 	}
 	void move() {
 		z_acc += v_w * dt;

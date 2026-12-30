@@ -121,8 +121,8 @@ void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> 
 	}
 }
 
-template void read_input_file<double>(const std::string &parameters_filename, Parameters<double> &parameters);
-template void read_lasers_file<double>(const std::string &lasers_filename, std::vector<Laser<double>> &lasers, Parameters<double> &parameters);
+template void read_input_file(const std::string &parameters_filename, Parameters<double> &parameters);
+template void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<double>> &lasers, Parameters<double> &parameters);
 
-template void read_input_file<float>(const std::string &parameters_filename, Parameters<float> &parameters);
-template void read_lasers_file<float>(const std::string &lasers_filename, std::vector<Laser<float>> &lasers, Parameters<float> &parameters);
+template void read_input_file(const std::string &parameters_filename, Parameters<float> &parameters);
+template void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<float>> &lasers, Parameters<float> &parameters);
