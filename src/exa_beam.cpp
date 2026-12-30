@@ -94,7 +94,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	std::ofstream output_lz(filename_lz, std::ios::binary);
 	if(!output_lz) { std::fprintf(stderr, "Cannot open output Lz file!\n"); return; }
 	
-	cudaDeviceSynchronize();
+	CUDA_CHECK(cudaDeviceSynchronize());
 	output_vtk_header(output_lz, lz_data);
 	output_vtk_scalar_field(output_lz, vtk_fields, lz_data, "Lz");
 }
@@ -113,16 +113,13 @@ void start_simulation(const std::string &input_file, const std::string &input_la
 
 int main(int argc, char **argv) {
 	if(argc > 5) {
-		std::fprintf(stderr, "%s Invalid arguments!\n", argv[0]);
-		return 1;
+		std::fprintf(stderr, "%s Invalid arguments!\n", argv[0]); return 1;
 	}
 	double start_time = omp_get_wtime();
 	std::printf("Simulation started.\n");
 	
-	if(!strcmp(argv[1], "--float"))
-		start_simulation<float>(argv[2], argv[3], argv[4]);
-	else
-		start_simulation<double>(argv[1], argv[2], argv[3]);
+	if(!strcmp(argv[1], "--float")) start_simulation<float>(argv[2], argv[3], argv[4]);
+	else start_simulation<double>(argv[1], argv[2], argv[3]);
 	
 	std::printf("Simulation ended.\n");
 	std::printf("Time taken: %0.3lfs.\n", omp_get_wtime() - start_time);
