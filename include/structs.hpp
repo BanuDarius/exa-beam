@@ -9,7 +9,6 @@
 #include <algorithm>
 
 #include <cuda_runtime.h>
-#include <cuda/std/array>
 #include <cuda/std/complex>
 
 #include "units.hpp"
@@ -19,13 +18,18 @@
 
 template <std::floating_point T>
 struct Parameters {
-	T t_f, n_e;
-	cuda::std::array<int, 3> num;
+	T t_f, dt, n_e;
+	VectorInt3 num;
 	int steps, substeps, ppc, laser_count;
-	Vector3<T> max_dim_mult;
+	Vector3<T> max_dim_mult, r_max, inv_dx, dx;
 	bool use_gpu;
-	Parameters(T t_f_new, T n_e_new, cuda::std::array<int, 3> num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
-		: t_f(t_f_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {}
+	Parameters(T t_f_new, T n_e_new, VectorInt3 num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
+		: t_f(t_f_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {
+			dt = t_f / steps;
+		}
+	void set_domain(Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new) {
+		r_max = r_max_new; inv_dx = inv_dx_new; dx = dx_new;
+	}
 	Parameters() noexcept = default;
 };
 
@@ -95,21 +99,16 @@ struct DeviceLasers {
 
 template <std::floating_point T>
 struct Particles {
-	cuda::std::array<int, 3> num;
-	Vector3<T> r_max;
+	VectorInt3 num;
+	Vector3<T> r_max, inv_dx, dx;
 	int ppc;
 	bool use_gpu;
 	std::size_t particle_num;
 	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z, h_ux, h_uy, h_uz, h_gamma, h_w;
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z, d_ux, d_uy, d_uz, d_gamma, d_w;
-	Particles(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, T n_density, int ppc_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), ppc(ppc_new), use_gpu(use_gpu_new) {
+	Particles(VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new, T n_density, int ppc_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), inv_dx(inv_dx_new), dx(dx_new), ppc(ppc_new), use_gpu(use_gpu_new) {
 		int nx = num[0], ny = num[1], nz = num[2];
 		particle_num = static_cast<std::size_t>(nx) * ny * nz * ppc;
-		Vector3 dx = {
-			T(2.0) * r_max[0] / static_cast<T>(nx - 1),
-			T(2.0) * r_max[1] / static_cast<T>(ny - 1),
-			T(2.0) * r_max[2] / static_cast<T>(nz - 1)
-		};
 		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_z.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
@@ -187,28 +186,19 @@ struct Particles {
 	ParticlesView<T> get_gpu_view() const noexcept {
 		return ParticlesView<T>(d_x.get(), d_y.get(), d_z.get(), d_ux.get(), d_uy.get(), d_uz.get(), d_gamma.get(), d_w.get(), num, r_max, particle_num);
 	}
-	Particles(const Parameters<T> &parameters, const Laser<T> &laser) : Particles(parameters.num, parameters.max_dim_mult * laser.w0, parameters.n_e, parameters.ppc, parameters.use_gpu) {}
-	Particles(Particles &&other) noexcept = default;
-	Particles &operator=(Particles &&other) noexcept = default;
-	~Particles() = default;
+	Particles(const Parameters<T> &parameters) : Particles(parameters.num, parameters.r_max, parameters.inv_dx, parameters.dx, parameters.n_e, parameters.ppc, parameters.use_gpu) {}
 };
 
 template <std::floating_point T>
 struct ScalarField {
-	cuda::std::array<int, 3> num;
+	VectorInt3 num;
 	Vector3<T> r_max, inv_dx, dx;
 	std::size_t field_size;
 	bool use_gpu;
 	std::unique_ptr<T[], HostMemory<T>> h_v;
 	std::unique_ptr<T[], DeviceMemory<T>> d_v;
-	ScalarField(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
+	ScalarField(VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), inv_dx(inv_dx_new), dx(dx_new), use_gpu(use_gpu_new) {
 		field_size = static_cast<std::size_t>(num[0]) * num[1] * num[2];
-		dx = {
-			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
-			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
-			T(2.0) * r_max[2] / static_cast<T>(num[2] - 1)
-		};
-		inv_dx = { T(1.0) / dx[0], T(1.0) / dx[1], T(1.0) / dx[2] };
 		h_v.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
 		#pragma omp parallel for simd schedule(static)
 		for(std::size_t i = 0; i < field_size; i++)
@@ -234,28 +224,19 @@ struct ScalarField {
 	ScalarFieldView<T> get_gpu_view() const noexcept {
 		return ScalarFieldView<T>(d_v.get(), num, r_max, dx, inv_dx, field_size);
 	}
-	ScalarField(const Parameters<T> &parameters, const Laser<T> &laser) : ScalarField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
-	ScalarField(ScalarField &&other) noexcept = default;
-	ScalarField &operator=(ScalarField &&other) noexcept = default;
-	~ScalarField() = default;
+	ScalarField(const Parameters<T> &parameters) : ScalarField(parameters.num, parameters.r_max, parameters.inv_dx, parameters.dx, parameters.use_gpu) {}
 };
 
 template <std::floating_point T>
 struct VectorField {
-	cuda::std::array<int, 3> num;
+	VectorInt3 num;
 	Vector3<T> r_max, inv_dx, dx;
 	std::size_t field_size;
 	bool use_gpu;
 	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z;
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z;
-	VectorField(cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), use_gpu(use_gpu_new) {
+	VectorField(VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), inv_dx(inv_dx_new), dx(dx_new), use_gpu(use_gpu_new) {
 		field_size = static_cast<std::size_t>(num[0]) * num[1] * num[2];
-		dx = {
-			T(2.0) * r_max[0] / static_cast<T>(num[0] - 1),
-			T(2.0) * r_max[1] / static_cast<T>(num[1] - 1),
-			T(2.0) * r_max[2] / static_cast<T>(num[2] - 1)
-		};
-		inv_dx = { T(1.0) / dx[0], T(1.0) / dx[1], T(1.0) / dx[2] };
 		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
 		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
 		h_z.reset(new (static_cast<std::align_val_t>(mem_align)) T[field_size]);
@@ -292,17 +273,34 @@ struct VectorField {
 	VectorFieldView<T> get_gpu_view() const noexcept {
 		return VectorFieldView<T>(d_x.get(), d_y.get(), d_z.get(), num, r_max, dx, inv_dx, field_size);
 	}
-	VectorField(const Parameters<T> &parameters, const Laser<T> &laser) : VectorField(parameters.num, parameters.max_dim_mult * laser.w0, parameters.use_gpu) {}
-	VectorField(VectorField &&other) noexcept = default;
-	VectorField &operator=(VectorField &&other) noexcept = default;
-	~VectorField() = default;
+	VectorField(const Parameters<T> &parameters) : VectorField(parameters.num, parameters.r_max, parameters.inv_dx, parameters.dx, parameters.use_gpu) {}
+};
+
+template <std::floating_point T>
+struct MovingWindow {
+	bool will_shift = false;
+	int n_shift = 0;
+	T z_acc = T(0.0), v_w, z_shift, dt;
+	MovingWindow(const Parameters<T> &parameters) : dt(parameters.dt) {
+		v_w = T(0.99) * c<T>;
+		z_shift = 8 * parameters.dx[2];
+	}
+	void move() {
+		z_acc += v_w * dt;
+		if(z_acc > z_shift) {
+			will_shift = true;
+			z_acc -= z_shift;
+			n_shift++;
+		}
+	}
 };
 
 struct DataVTK {
 	std::size_t element_num;
 	std::unique_ptr<uint32_t[], HostMemoryGeneric<uint32_t>> vtk_scalar, vtk_vector;
 	bool use_gpu;
-	DataVTK(std::size_t element_num_new, bool use_gpu_new) : element_num(element_num_new), use_gpu(use_gpu_new) {
+	DataVTK(VectorInt3 num_new, int ppc_new, bool use_gpu_new) : use_gpu(use_gpu_new) {
+		element_num = static_cast<std::size_t>(num_new[0]) * num_new[1] * num_new[2] * ppc_new;
 		vtk_scalar.reset(new (static_cast<std::align_val_t>(mem_align)) uint32_t[element_num]);
 		vtk_vector.reset(new (static_cast<std::align_val_t>(mem_align)) uint32_t[3 * element_num]);
 		#pragma omp parallel for simd schedule(static)
@@ -312,13 +310,8 @@ struct DataVTK {
 		for(std::size_t i = 0; i < 3 * element_num; i++)
 			vtk_vector[i] = 0u;
 	}
-	DataVTK(const VectorField<float> &field) : DataVTK(field.field_size, field.use_gpu) {}
-	DataVTK(const VectorField<double> &field) : DataVTK(field.field_size, field.use_gpu) {}
-	DataVTK(const Particles<float> &particles) : DataVTK(particles.particle_num, particles.use_gpu) {}
-	DataVTK(const Particles<double> &particles) : DataVTK(particles.particle_num, particles.use_gpu) {}
-	DataVTK(DataVTK &&other) noexcept = default;
-	DataVTK &operator=(DataVTK &&other) noexcept = default;
-	~DataVTK() = default;
+	DataVTK(const Parameters<float> &parameters) : DataVTK(parameters.num, parameters.ppc, parameters.use_gpu) {}
+	DataVTK(const Parameters<double> &parameters) : DataVTK(parameters.num, parameters.ppc, parameters.use_gpu) {}
 };
 
 #endif

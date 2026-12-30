@@ -11,7 +11,7 @@ template <std::floating_point T>
 void read_input_file(const std::string &parameters_filename, Parameters<T> &parameters) {
 	T t_f, n_e;
 	Vector3<T> max_dim_mult;
-	cuda::std::array<int, 3> num;
+	VectorInt3 num;
 	int i = 0, steps, substeps, ppc, laser_count, use_gpu;
 	
 	std::string current;
@@ -55,7 +55,7 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 }
 
 template <std::floating_point T>
-void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> &lasers, const Parameters<T> &parameters) {
+void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> &lasers, Parameters<T> &parameters) {
 	Vector3<T> r0;
 	int laser_count = parameters.laser_count, i = 0, j = 0, p, m;
 	T a0, tau, psi, phi, theta, omega, w0_mult, zeta_x_real, zeta_x_imag, zeta_y_real, zeta_y_imag;
@@ -104,6 +104,16 @@ void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> 
 			cuda::std::complex<T> zeta_x(zeta_x_real, zeta_x_imag);
 			cuda::std::complex<T> zeta_y(zeta_y_real, zeta_y_imag);
 			lasers.push_back(Laser(p, m, a0, omega, w0_mult, tau, psi, zeta_x, zeta_y, r0, phi, theta));
+			if(j == 1) {
+				Vector3 r_max = parameters.max_dim_mult * lasers[0].w0;
+				Vector3 dx = {
+					T(2.0) * r_max[0] / static_cast<T>(parameters.num[0] - 1),
+					T(2.0) * r_max[1] / static_cast<T>(parameters.num[1] - 1),
+					T(2.0) * r_max[2] / static_cast<T>(parameters.num[2] - 1)
+				};
+				Vector3 inv_dx = { T(1.0) / dx[0], T(1.0) / dx[1], T(1.0) / dx[2] };
+				parameters.set_domain(r_max, inv_dx, dx);
+			}
 		}
 	}
 	if(j != laser_count) {
@@ -112,7 +122,7 @@ void read_lasers_file(const std::string &lasers_filename, std::vector<Laser<T>> 
 }
 
 template void read_input_file<double>(const std::string &parameters_filename, Parameters<double> &parameters);
-template void read_lasers_file<double>(const std::string &lasers_filename, std::vector<Laser<double>> &lasers, const Parameters<double> &parameters);
+template void read_lasers_file<double>(const std::string &lasers_filename, std::vector<Laser<double>> &lasers, Parameters<double> &parameters);
 
 template void read_input_file<float>(const std::string &parameters_filename, Parameters<float> &parameters);
-template void read_lasers_file<float>(const std::string &lasers_filename, std::vector<Laser<float>> &lasers, const Parameters<float> &parameters);
+template void read_lasers_file<float>(const std::string &lasers_filename, std::vector<Laser<float>> &lasers, Parameters<float> &parameters);

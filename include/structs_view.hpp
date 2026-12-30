@@ -17,7 +17,7 @@ template <std::floating_point T>
 struct ParticlesView {
 	T *__restrict__ x, *__restrict__ y, *__restrict__ z;
 	T *__restrict__ ux, *__restrict__ uy, *__restrict__ uz, *__restrict__ gamma, *__restrict__ w;
-	cuda::std::array<int, 3> num;
+	VectorInt3 num;
 	Vector3<T> r_max;
 	std::size_t particle_num;
 	__device__ __host__ inline T get_gamma(std::size_t idx) const noexcept {
@@ -93,14 +93,14 @@ struct ParticlesView {
 		#endif
 	}
 	ParticlesView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, T *__restrict__ ux_new, T *__restrict__ uy_new, T *__restrict__ uz_new, T *__restrict__ gamma_new, T *__restrict__ w_new,
-	cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, std::size_t particle_num_new)
+	VectorInt3 num_new, Vector3<T> r_max_new, std::size_t particle_num_new)
 		: x(x_new), y(y_new), z(z_new), ux(ux_new), uy(uy_new), uz(uz_new), gamma(gamma_new), w(w_new), num(num_new), r_max(r_max_new), particle_num(particle_num_new) {}
 };
 
 template <std::floating_point T>
 struct ScalarFieldView {
 	T *__restrict__ v;
-	cuda::std::array<int, 3> num;
+	VectorInt3 num;
 	Vector3<T> r_max, dx, inv_dx;;
 	std::size_t field_size;
 	__device__ __host__ inline T get_field(int i, int j, int k) const noexcept {
@@ -147,14 +147,14 @@ struct ScalarFieldView {
 			atomicAdd(&v[idx], v_new);
 		#endif
 	}
-	ScalarFieldView(T *__restrict__ v_new, cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, Vector3<T> dx_new, Vector3<T> inv_dx_new, std::size_t field_size_new)
+	ScalarFieldView(T *__restrict__ v_new, VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> dx_new, Vector3<T> inv_dx_new, std::size_t field_size_new)
 		: v(v_new), num(num_new), r_max(r_max_new), dx(dx_new), inv_dx(inv_dx_new), field_size(field_size_new) {}
 };
 
 template <std::floating_point T>
 struct VectorFieldView {
 	T *__restrict__ x, *__restrict__ y, *__restrict__ z;
-	cuda::std::array<int, 3> num;
+	VectorInt3 num;
 	Vector3<T> r_max, dx, inv_dx;
 	std::size_t field_size;
 	__device__ __host__ inline T get_x(int i, int j, int k) const noexcept {
@@ -263,7 +263,7 @@ struct VectorFieldView {
 			atomicAdd(&z[idx], z_new);
 		#endif
 	}
-	VectorFieldView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, cuda::std::array<int, 3> num_new, Vector3<T> r_max_new, Vector3<T> dx_new,
+	VectorFieldView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> dx_new,
 	Vector3<T> inv_dx_new, std::size_t field_size_new)
 		: x(x_new), y(y_new), z(z_new), num(num_new), r_max(r_max_new), dx(dx_new), inv_dx(inv_dx_new), field_size(field_size_new) {}
 };

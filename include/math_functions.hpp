@@ -8,6 +8,7 @@
 
 #include <cuda/std/array>
 
+using VectorInt3 = cuda::std::array<int, 3>;
 template <std::floating_point T> using Vector3 = cuda::std::array<T, 3>;
 template <std::floating_point T> using Mat3x2 = cuda::std::array<cuda::std::array<T, 3>, 2>;
 template <std::floating_point T> using Mat2x2 = cuda::std::array<cuda::std::array<T, 2>, 2>;

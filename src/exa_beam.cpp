@@ -21,17 +21,18 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 	int steps = parameters.steps, substeps = parameters.substeps;
 	cuda::std::array<float, 3> diagnostics;
 	bool use_gpu = parameters.use_gpu;
-	T dt = parameters.t_f / steps;
+	T dt = parameters.dt;
 	
 	std::string filename_diagnostics = std::format("{}/diagnostics.bin", output_directory);
 	std::ofstream output_diagnostics(filename_diagnostics, std::ios::binary);
 	if(!output_diagnostics) { std::fprintf(stderr, "Cannot open output diagnostics file!\n"); return; }
 	
-	DeviceLasers<T> device_lasers(lasers);
-	Particles<T> particles_data(parameters, lasers.front());
-	VectorField<T> e_data(parameters, lasers.front()), b_data(parameters, lasers.front()), j_data(parameters, lasers.front());
-	ScalarField<T> lz_data(parameters, lasers.front()), rho_data(parameters, lasers.front()), rho0_data(parameters, lasers.front());
-	DataVTK vtk_fields(e_data);
+	DataVTK vtk_fields(parameters);
+	DeviceLasers device_lasers(lasers);
+	Particles particles_data(parameters);
+	MovingWindow moving_window(parameters);
+	VectorField e_data(parameters), b_data(parameters), j_data(parameters);
+	ScalarField lz_data(parameters), rho_data(parameters), rho0_data(parameters);
 	
 	if(use_gpu) {
 		initialize_ebj_gpu(e_data, b_data, j_data, device_lasers, dt);
@@ -52,6 +53,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
+		moving_window.move();
 		if(step % substeps == 0) {
 			if(use_gpu) {
 				cic_scatter_density_gpu(rho_data, particles_data);
