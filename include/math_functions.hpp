@@ -12,6 +12,7 @@ using VectorInt3 = cuda::std::array<int, 3>;
 template <std::floating_point T> using Vector3 = cuda::std::array<T, 3>;
 template <std::floating_point T> using Mat3x2 = cuda::std::array<cuda::std::array<T, 3>, 2>;
 template <std::floating_point T> using Mat2x2 = cuda::std::array<cuda::std::array<T, 2>, 2>;
+template <std::floating_point T> constexpr Vector3<T> one = { T(1.0), T(1.0), T(1.0) };
 
 __device__ __host__ inline std::size_t grid_idx(int i, int j, int k, int nx, int ny, int nz) noexcept {
 	(void)nz;

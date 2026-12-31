@@ -9,6 +9,7 @@
 #include <concepts>
 
 #include "structs.hpp"
+#include "math_functions.hpp"
 
 template <std::floating_point T>
 __device__ __host__ inline T ez_cic_weight(T u_a, T v_a, T u_b, T v_b) noexcept {
@@ -17,9 +18,8 @@ __device__ __host__ inline T ez_cic_weight(T u_a, T v_a, T u_b, T v_b) noexcept 
 
 template <std::floating_point T>
 __device__ __host__ inline void ez_segment_w(Mat2x2<T> &Wx, Mat2x2<T> &Wy, Mat2x2<T> &Wz, Vector3<T> S_a, Vector3<T> S_b, Vector3<T> dxi) noexcept {
-    Vector3<T> one = { T(1.0), T(1.0), T(1.0) };
-    Mat3x2<T> Sa = { S_a, one - S_a};
-    Mat3x2<T> Sb = { S_b, one - S_b};
+    Mat3x2<T> Sa = { S_a, one<T> - S_a};
+    Mat3x2<T> Sb = { S_b, one<T> - S_b};
     
     if(dxi[0] != T(0.0))
         for(int i = 0; i < 2; i++)

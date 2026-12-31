@@ -88,6 +88,11 @@ void offset_fields(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T
 }
 
 template <std::floating_point T>
+void offset_particles(Particles<T> &particles_data, const MovingWindow<T> &moving_window) noexcept {
+	
+}
+
+template <std::floating_point T>
 void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_cpu_view();
 	ParticlesView particles = particles_data.get_cpu_view();
@@ -126,14 +131,12 @@ void ez_deposit_current(VectorField<T> &j_data, const Particles<T> &particles_da
 			(index_old[2] == index_new[2]) ? xi_new[2] : std::max(index_old[2], index_new[2])
 		};
 		
-		Vector3 one = { T(1.0), T(1.0), T(1.0) };
-		
-		Vector3 S_old = one - (xi_old - index_old);
-		Vector3 S_old_relay = one - (xi_relay - index_old);
+		Vector3 S_old = one<T> - (xi_old - index_old);
+		Vector3 S_old_relay = one<T> - (xi_relay - index_old);
 		Vector3 dxi_old = xi_relay - xi_old;
 		
-		Vector3 S_new = one - (xi_new - index_new);
-		Vector3 S_new_relay = one - (xi_relay - index_new);
+		Vector3 S_new = one<T> - (xi_new - index_new);
+		Vector3 S_new_relay = one<T> - (xi_relay - index_new);
 		Vector3 dxi_new = xi_new - xi_relay;
 		
 		T q_dt = w * e_0<T> / dt;
@@ -354,6 +357,7 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 
 template void compute_lz(ScalarField<double> &lz_field, const Particles<double> &particles) noexcept;
 template void offset_fields(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, ScalarField<double> &rho0_data, const MovingWindow<double> &moving_window) noexcept;
+template void offset_particles(Particles<double> &particles_data, const MovingWindow<double> &moving_window) noexcept;
 template void ez_deposit_current(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
@@ -363,6 +367,7 @@ template void initialize_ebj(VectorField<double> &e_data, VectorField<double> &b
 
 template void compute_lz(ScalarField<float> &lz_field, const Particles<float> &particles) noexcept;
 template void offset_fields(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, ScalarField<float> &rho0_data, const MovingWindow<float> &moving_window) noexcept;
+template void offset_particles(Particles<float> &particles_data, const MovingWindow<float> &moving_window) noexcept;
 template void ez_deposit_current(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float electromagnetic_energy(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
