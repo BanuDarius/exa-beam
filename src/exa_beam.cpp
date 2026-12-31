@@ -56,8 +56,9 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
 		moving_window.move();
-		if(moving_window.will_shift) {
-			offset_fields(e_data, b_data, j_data, moving_window);
+		if(moving_window.will_shift && !use_gpu) {
+			offset_fields(e_data, b_data, j_data, rho0_data, moving_window);
+			moving_window.will_shift = false;
 		}
 		if(step % substeps == 0) {
 			if(use_gpu) {

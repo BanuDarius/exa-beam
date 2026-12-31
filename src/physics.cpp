@@ -30,9 +30,61 @@ void compute_lz(ScalarField<T> &lz_data, const Particles<T> &particles_data) noe
 }
 
 template <std::floating_point T>
-void offset_fields(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T> &j_data, const MovingWindow<T> &moving_window) noexcept {
+void offset_fields(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T> &j_data, ScalarField<T> &rho0_data, const MovingWindow<T> &moving_window) noexcept {
 	VectorFieldView e = e_data.get_cpu_view(), b = b_data.get_cpu_view(), J = j_data.get_cpu_view();
+	ScalarFieldView	rho0 = rho0_data.get_cpu_view();
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2], cell_shift = moving_window.cell_shift;
+	
+	#pragma omp parallel
+	{
+	for(int k_start = 0; k_start < nz - cell_shift; k_start += cell_shift) {
+		int k_end = std::min(k_start + cell_shift, nz - cell_shift);
+		#pragma omp for simd collapse(3) schedule(static)
+		for(int k = k_start; k < k_end; k++)
+			for(int j = 0; j < ny; j++)
+				for(int i = 0; i < nx; i++) {
+					int k_c = k + cell_shift;
+					
+					e.set_x(e.get_x(i, j, k_c), i, j, k);
+					e.set_y(e.get_y(i, j, k_c), i, j, k);
+					e.set_z(e.get_z(i, j, k_c), i, j, k);
+					
+					b.set_x(b.get_x(i, j, k_c), i, j, k);
+					b.set_y(b.get_y(i, j, k_c), i, j, k);
+					b.set_z(b.get_z(i, j, k_c), i, j, k);
+					
+					J.set_x(J.get_x(i, j, k_c), i, j, k);
+					J.set_y(J.get_y(i, j, k_c), i, j, k);
+					J.set_z(J.get_z(i, j, k_c), i, j, k);
+					
+					if(k < nz - cell_shift - 1)
+						rho0.set_field(rho0.get_field(i, j, k_c), i, j, k);
+				}
+	}
+	#pragma omp for simd collapse(3) schedule(static)
+	for(int k = nz - cell_shift; k < nz; k++)
+		for(int j = 0; j < ny; j++)
+			for(int i = 0; i < nx; i++) {
+				e.set_x(T(0.0), i, j, k);
+				e.set_y(T(0.0), i, j, k);
+				e.set_z(T(0.0), i, j, k);
+				
+				b.set_x(T(0.0), i, j, k);
+				b.set_y(T(0.0), i, j, k);
+				b.set_z(T(0.0), i, j, k);
+				
+				J.set_x(T(0.0), i, j, k);
+				J.set_y(T(0.0), i, j, k);
+				J.set_z(T(0.0), i, j, k);
+			}
+	#pragma omp for simd collapse(2) schedule(static)
+	for(int j = 0; j < ny; j++)
+		for(int i = 0; i < nx; i++) {
+			e.set_x(T(0.0), i, j, 0);
+			e.set_y(T(0.0), i, j, 0);
+			b.set_z(T(0.0), i, j, 0);
+		}
+	}
 }
 
 template <std::floating_point T>
@@ -301,7 +353,7 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 }
 
 template void compute_lz(ScalarField<double> &lz_field, const Particles<double> &particles) noexcept;
-template void offset_fields(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const MovingWindow<double> &moving_window) noexcept;
+template void offset_fields(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, ScalarField<double> &rho0_data, const MovingWindow<double> &moving_window) noexcept;
 template void ez_deposit_current(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
@@ -310,7 +362,7 @@ template double gauss_law(const VectorField<double> &e_data, const ScalarField<d
 template void initialize_ebj(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, std::span<const Laser<double>> lasers, double dt) noexcept;
 
 template void compute_lz(ScalarField<float> &lz_field, const Particles<float> &particles) noexcept;
-template void offset_fields(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, const MovingWindow<float> &moving_window) noexcept;
+template void offset_fields(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, ScalarField<float> &rho0_data, const MovingWindow<float> &moving_window) noexcept;
 template void ez_deposit_current(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float electromagnetic_energy(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;
