@@ -304,8 +304,8 @@ struct DataVTK {
 	std::size_t element_num;
 	std::unique_ptr<uint32_t[], HostMemoryGeneric<uint32_t>> vtk_scalar, vtk_vector;
 	bool use_gpu;
-	DataVTK(VectorInt3 num_new, int ppc_new, bool use_gpu_new) : use_gpu(use_gpu_new) {
-		element_num = static_cast<std::size_t>(num_new[0]) * num_new[1] * num_new[2] * ppc_new;
+	DataVTK(VectorInt3 num_new, bool use_gpu_new) : use_gpu(use_gpu_new) {
+		element_num = static_cast<std::size_t>(num_new[0]) * num_new[1] * num_new[2];
 		vtk_scalar.reset(new (static_cast<std::align_val_t>(mem_align)) uint32_t[element_num]);
 		vtk_vector.reset(new (static_cast<std::align_val_t>(mem_align)) uint32_t[3 * element_num]);
 		#pragma omp parallel for simd schedule(static)
@@ -315,8 +315,8 @@ struct DataVTK {
 		for(std::size_t i = 0; i < 3 * element_num; i++)
 			vtk_vector[i] = 0u;
 	}
-	DataVTK(const Parameters<float> &parameters) : DataVTK(parameters.num, parameters.ppc, parameters.use_gpu) {}
-	DataVTK(const Parameters<double> &parameters) : DataVTK(parameters.num, parameters.ppc, parameters.use_gpu) {}
+	DataVTK(const Parameters<float> &parameters) : DataVTK(parameters.num, parameters.use_gpu) {}
+	DataVTK(const Parameters<double> &parameters) : DataVTK(parameters.num, parameters.use_gpu) {}
 };
 
 #endif
