@@ -18,8 +18,10 @@ struct ParticlesView {
 	T *__restrict__ x, *__restrict__ y, *__restrict__ z;
 	T *__restrict__ ux, *__restrict__ uy, *__restrict__ uz, *__restrict__ gamma, *__restrict__ w;
 	VectorInt3 num;
-	Vector3<T> r_max;
+	Vector3<T> r_max, inv_dx, dx;
 	std::size_t particle_num;
+	T n_e;
+	int ppc;
 	__device__ __host__ inline T get_gamma(std::size_t idx) const noexcept {
 		#if !defined(__CUDA_ARCH__)
 			T *__restrict__ ptr_gamma = std::assume_aligned<mem_align>(gamma);
@@ -93,8 +95,8 @@ struct ParticlesView {
 		#endif
 	}
 	ParticlesView(T *__restrict__ x_new, T *__restrict__ y_new, T *__restrict__ z_new, T *__restrict__ ux_new, T *__restrict__ uy_new, T *__restrict__ uz_new, T *__restrict__ gamma_new, T *__restrict__ w_new,
-	VectorInt3 num_new, Vector3<T> r_max_new, std::size_t particle_num_new)
-		: x(x_new), y(y_new), z(z_new), ux(ux_new), uy(uy_new), uz(uz_new), gamma(gamma_new), w(w_new), num(num_new), r_max(r_max_new), particle_num(particle_num_new) {}
+	VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new, std::size_t particle_num_new, T n_e_new, int ppc_new)
+		: x(x_new), y(y_new), z(z_new), ux(ux_new), uy(uy_new), uz(uz_new), gamma(gamma_new), w(w_new), num(num_new), r_max(r_max_new), inv_dx(inv_dx_new), dx(dx_new), particle_num(particle_num_new), n_e(n_e_new), ppc(ppc_new) {}
 };
 
 template <std::floating_point T>

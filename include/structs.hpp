@@ -101,13 +101,15 @@ template <std::floating_point T>
 struct Particles {
 	VectorInt3 num;
 	Vector3<T> r_max, inv_dx, dx;
+	T n_e;
 	int ppc;
 	bool use_gpu;
 	std::size_t particle_num;
 	std::unique_ptr<T[], HostMemory<T>> h_x, h_y, h_z, h_ux, h_uy, h_uz, h_gamma, h_w;
 	std::unique_ptr<T[], DeviceMemory<T>> d_x, d_y, d_z, d_ux, d_uy, d_uz, d_gamma, d_w;
-	Particles(VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new, T n_density, int ppc_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), inv_dx(inv_dx_new), dx(dx_new), ppc(ppc_new), use_gpu(use_gpu_new) {
+	Particles(VectorInt3 num_new, Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new, T n_e_new, int ppc_new, bool use_gpu_new) : num(num_new), r_max(r_max_new), inv_dx(inv_dx_new), dx(dx_new), n_e(n_e_new), ppc(ppc_new), use_gpu(use_gpu_new) {
 		int nx = num[0], ny = num[1], nz = num[2];
+		T particle_weight = n_e * dx[0] * dx[1] * dx[2] / ppc;
 		particle_num = static_cast<std::size_t>(nx) * ny * nz * ppc;
 		h_x.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
 		h_y.reset(new (static_cast<std::align_val_t>(mem_align)) T[particle_num]);
@@ -123,13 +125,15 @@ struct Particles {
 				for(int i = 0; i < nx; i++)
 					for(int p = 0; p < ppc; p++) {
 						std::size_t idx = particle_idx(i, j, k, nx, ny, nz, p, ppc);
-						h_gamma[idx] = T(1.0);
 						h_x[idx] = -r_max[0] + static_cast<T>(i) * dx[0] + dx[0] * p / ppc;
 						h_y[idx] = -r_max[1] + static_cast<T>(j) * dx[1] + dx[1] * p / ppc;
 						h_z[idx] = -r_max[2] + static_cast<T>(k) * dx[2] + dx[2] * p / ppc;
 						h_ux[idx] = T(0.0); h_uy[idx] = T(0.0); h_uz[idx] = T(0.0);
+						h_gamma[idx] = T(1.0);
+						
 						T chi = std::clamp(T(8.0) * h_z[idx] / r_max[2] + T(4.0), T(0.0), T(1.0));
-						h_w[idx] = chi * n_density * dx[0] * dx[1] * dx[2] / ppc;
+						bool in_domain = (i < nx - 1) && (j < ny - 1) && (k < nz - 1);
+						h_w[idx] = in_domain ? (chi * particle_weight) : T(0.0);
 					}
 		if(use_gpu) {
 			T *raw_d_x = nullptr, *raw_d_y = nullptr, *raw_d_z = nullptr, *raw_d_w = nullptr;
@@ -181,10 +185,10 @@ struct Particles {
 		CUDA_CHECK(cudaMemcpyAsync(h_gamma.get(), d_gamma.get(), particle_num * sizeof(T), cudaMemcpyDeviceToHost, stream));
 	}
 	ParticlesView<T> get_cpu_view() const noexcept {
-		return ParticlesView<T>(h_x.get(), h_y.get(), h_z.get(), h_ux.get(), h_uy.get(), h_uz.get(), h_gamma.get(), h_w.get(), num, r_max, particle_num);
+		return ParticlesView<T>(h_x.get(), h_y.get(), h_z.get(), h_ux.get(), h_uy.get(), h_uz.get(), h_gamma.get(), h_w.get(), num, r_max, inv_dx, dx, particle_num, n_e, ppc);
 	}
 	ParticlesView<T> get_gpu_view() const noexcept {
-		return ParticlesView<T>(d_x.get(), d_y.get(), d_z.get(), d_ux.get(), d_uy.get(), d_uz.get(), d_gamma.get(), d_w.get(), num, r_max, particle_num);
+		return ParticlesView<T>(d_x.get(), d_y.get(), d_z.get(), d_ux.get(), d_uy.get(), d_uz.get(), d_gamma.get(), d_w.get(), num, r_max, inv_dx, dx, particle_num, n_e, ppc);
 	}
 	Particles(const Parameters<T> &parameters) : Particles(parameters.num, parameters.r_max, parameters.inv_dx, parameters.dx, parameters.n_e, parameters.ppc, parameters.use_gpu) {}
 };

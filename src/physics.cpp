@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Banu Darius-Matei
 // SPDX-License-Identifier: MIT
 
+#include <omp.h>
+#include <vector>
+
 #include "physics.hpp"
 #include "math_functions.hpp"
 #include "laguerre_gauss.hpp"
@@ -57,8 +60,7 @@ void offset_fields(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T
 					J.set_y(J.get_y(i, j, k_c), i, j, k);
 					J.set_z(J.get_z(i, j, k_c), i, j, k);
 					
-					if(k < nz - cell_shift - 1)
-						rho0.set_field(rho0.get_field(i, j, k_c), i, j, k);
+					if(k < nz - cell_shift - 1) rho0.set_field(rho0.get_field(i, j, k_c), i, j, k);
 				}
 	}
 	#pragma omp for simd collapse(3) schedule(static)
@@ -82,14 +84,78 @@ void offset_fields(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T
 		for(int i = 0; i < nx; i++) {
 			e.set_x(T(0.0), i, j, 0);
 			e.set_y(T(0.0), i, j, 0);
-			b.set_z(T(0.0), i, j, 0);
 		}
 	}
 }
 
 template <std::floating_point T>
 void offset_particles(Particles<T> &particles_data, const MovingWindow<T> &moving_window) noexcept {
+	ParticlesView particles = particles_data.get_cpu_view();
+	int nx = particles.num[0], ny = particles.num[1], nz = particles.num[2], cell_shift = moving_window.cell_shift, ppc = particles.ppc;
+	T dx = particles.dx[0], dy = particles.dx[1], dz = particles.dx[2], n_e = particles.n_e, particle_weight = n_e * dx * dy * dz / ppc;
+	T r_max_x = particles.r_max[0], r_max_y = particles.r_max[1], r_max_z = particles.r_max[2];
+	Vector3 dz_vec = { T(0.0), T(0.0), moving_window.z_shift };
+	std::size_t particle_num = particles.particle_num;
+	std::size_t inject_num = static_cast<std::size_t>(nx - 1) * (ny - 1) * cell_shift * ppc;
+	std::vector<std::size_t> free_counts(omp_get_max_threads(), 0);
+	std::vector<std::size_t> free_offsets(omp_get_max_threads(), 0);
 	
+	#pragma omp parallel
+	{
+		int thread_idx = omp_get_thread_num();
+		int threads_num = omp_get_num_threads();
+		std::size_t chunk = (particle_num + threads_num - 1) / threads_num;
+		std::size_t idx_start = chunk * thread_idx;
+		std::size_t idx_end = std::min(idx_start + chunk, particle_num);
+		std::size_t local_free = 0;
+		
+		for(std::size_t idx = idx_start; idx < idx_end; idx++) {
+			T w = particles.get_weight(idx);
+			if(w == T(0.0)) { local_free++; continue; }
+			Vector3 r_vec = particles.get_position(idx);
+			
+			if(r_vec[0] < -r_max_x || r_vec[0] >= r_max_x || r_vec[1] < -r_max_y || r_vec[1] >= r_max_y || r_vec[2] < -r_max_z || r_vec[2] >= r_max_z) {
+				particles.set_weight(T(0.0), idx); local_free++; continue;
+			}
+			r_vec -= dz_vec;
+			if(r_vec[2] < -r_max_z) {
+				particles.set_weight(T(0.0), idx); local_free++;
+			} else particles.set_position(r_vec, idx);
+		}
+		free_counts[thread_idx] = local_free;
+		
+		#pragma omp barrier
+		#pragma omp single
+		{
+			std::size_t acc = 0;
+			for(int t = 0; t < threads_num; t++) {
+				free_offsets[t] = acc;
+				acc += free_counts[t];
+			}
+		}
+		std::size_t s_start = std::min(free_offsets[thread_idx], inject_num);
+		std::size_t s_end = std::min(free_offsets[thread_idx] + local_free, inject_num);
+		std::size_t cursor = idx_start;
+		
+		for(std::size_t s = s_start; s < s_end; s++) {
+			while(cursor < idx_end && particles.get_weight(cursor) != T(0.0)) cursor++;
+			std::size_t rem = s;
+			int p = static_cast<int>(rem % ppc); rem /= ppc;
+			int i = static_cast<int>(rem % (nx - 1)); rem /= nx - 1;
+			int j = static_cast<int>(rem % (ny - 1)); rem /= ny - 1;
+			int k = nz - cell_shift - 1 + static_cast<int>(rem);
+			Vector3 r_vec = {
+				-r_max_x + static_cast<T>(i) * dx + dx * p / ppc,
+				-r_max_y + static_cast<T>(j) * dy + dy * p / ppc,
+				-r_max_z + static_cast<T>(k) * dz + dz * p / ppc
+			};
+			particles.set_gamma(T(1.0), cursor);
+			particles.set_position(r_vec, cursor);
+			particles.set_velocity(zero<T>, cursor);
+			particles.set_weight(particle_weight, cursor);
+			cursor++;
+		}
+	}
 }
 
 template <std::floating_point T>
@@ -282,6 +348,7 @@ void initialize_ebj(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<
 	T dx = e.dx[0], dy = e.dx[1], dz = e.dx[2];
 	T r_max_x = e.r_max[0], r_max_y = e.r_max[1], r_max_z = e.r_max[2];
 	int nx = e.num[0], ny = e.num[1], nz = e.num[2], num_lasers = lasers.size();
+	
 	#pragma omp parallel for collapse(3) schedule(static)
 	for(int k = 0; k < nz; k++)
 		for(int j = 0; j < ny; j++)

@@ -55,10 +55,12 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
-		moving_window.move();
-		if(moving_window.will_shift && !use_gpu) {
+		if(step > 500) moving_window.move();
+		if(moving_window.will_shift && !use_gpu && step > 500) {
 			offset_fields(e_data, b_data, j_data, rho0_data, moving_window);
+			offset_particles(particles_data, moving_window);
 			moving_window.will_shift = false;
+			std::printf("MOVED WINDOW!\n");
 		}
 		if(step % substeps == 0) {
 			if(use_gpu) {

@@ -29,6 +29,48 @@ __global__ void compute_lz_gpu_kernel(ScalarFieldView<T> lz, const ParticlesView
 }
 
 template <std::floating_point T>
+__global__ void offset_fields_gpu_kernel(VectorFieldView<T> e, VectorFieldView<T> b, VectorFieldView<T> J, ScalarFieldView<T> rho0, int cell_shift) {
+	int i = blockIdx.x * blockDim.x + threadIdx.x;
+	int j = blockIdx.y * blockDim.y + threadIdx.y;
+	int nx = e.num[0], ny = e.num[1], nz = e.num[2];
+	
+	if(i < nx && j < ny) {
+		for(int k = 0; k < nz - cell_shift; k++) {
+			int k_c = k + cell_shift;
+			
+			e.set_x(e.get_x(i, j, k_c), i, j, k);
+			e.set_y(e.get_y(i, j, k_c), i, j, k);
+			e.set_z(e.get_z(i, j, k_c), i, j, k);
+			
+			b.set_x(b.get_x(i, j, k_c), i, j, k);
+			b.set_y(b.get_y(i, j, k_c), i, j, k);
+			b.set_z(b.get_z(i, j, k_c), i, j, k);
+			
+			J.set_x(J.get_x(i, j, k_c), i, j, k);
+			J.set_y(J.get_y(i, j, k_c), i, j, k);
+			J.set_z(J.get_z(i, j, k_c), i, j, k);
+			
+			if(k < nz - cell_shift - 1) rho0.set_field(rho0.get_field(i, j, k_c), i, j, k);
+		}
+		for(int k = nz - cell_shift; k < nz; k++) {
+			e.set_x(T(0.0), i, j, k);
+			e.set_y(T(0.0), i, j, k);
+			e.set_z(T(0.0), i, j, k);
+			
+			b.set_x(T(0.0), i, j, k);
+			b.set_y(T(0.0), i, j, k);
+			b.set_z(T(0.0), i, j, k);
+			
+			J.set_x(T(0.0), i, j, k);
+			J.set_y(T(0.0), i, j, k);
+			J.set_z(T(0.0), i, j, k);
+		}
+		e.set_x(T(0.0), i, j, 0);
+		e.set_y(T(0.0), i, j, 0);
+	}
+}
+
+template <std::floating_point T>
 __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const ParticlesView<T> particles, T dt) {
 	std::size_t particle_num = particles.particle_num;
 	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -318,6 +360,21 @@ void compute_lz_gpu(ScalarField<T> &lz_data, const Particles<T> &particles_data)
 }
 
 template <std::floating_point T>
+void offset_fields_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorField<T> &j_data, ScalarField<T> &rho0_data, const MovingWindow<T> &moving_window) noexcept {
+	VectorFieldView e = e_data.get_gpu_view(), b = b_data.get_gpu_view(), J = j_data.get_gpu_view();
+	ScalarFieldView rho0 = rho0_data.get_gpu_view();
+	int nx = e.num[0], ny = e.num[1], cell_shift = moving_window.cell_shift;
+	dim3 threads(threads_3d_nx, threads_3d_ny);
+	dim3 blocks(
+		(nx + threads.x - 1) / threads.x,
+		(ny + threads.y - 1) / threads.y
+	);
+	
+	offset_fields_gpu_kernel<<<blocks, threads>>>(e, b, J, rho0, cell_shift);
+	CUDA_CHECK(cudaGetLastError());
+}
+
+template <std::floating_point T>
 void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_gpu_view();
 	ParticlesView particles = particles_data.get_gpu_view();
@@ -434,6 +491,7 @@ void initialize_ebj_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorFi
 }
 
 template void compute_lz_gpu(ScalarField<double> &lz_data, const Particles<double> &particles) noexcept;
+template void offset_fields_gpu(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, ScalarField<double> &rho0_data, const MovingWindow<double> &moving_window) noexcept;
 template void ez_deposit_current_gpu(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density_gpu(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy_gpu(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
@@ -442,6 +500,7 @@ template double gauss_law_gpu(const VectorField<double> &e_data, const ScalarFie
 template void initialize_ebj_gpu(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const DeviceLasers<double> &lasers, double dt) noexcept;
 
 template void compute_lz_gpu(ScalarField<float> &lz_data, const Particles<float> &particles) noexcept;
+template void offset_fields_gpu(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, ScalarField<float> &rho0_data, const MovingWindow<float> &moving_window) noexcept;
 template void ez_deposit_current_gpu(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density_gpu(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;
 template float electromagnetic_energy_gpu(const VectorField<float> &e_data, const VectorField<float> &b_data) noexcept;

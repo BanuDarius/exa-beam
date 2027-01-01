@@ -6,7 +6,7 @@ import scripts.sim_init as sim_init
 import scripts.programs as programs
 import scripts.plot as plot
 
-use_gpu = True
+use_gpu = False
 use_floats = True
 
 ppc = 1
