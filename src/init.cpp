@@ -12,7 +12,7 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 	T t_f, n_e;
 	Vector3<T> max_dim_mult;
 	VectorInt3 num;
-	int i = 0, steps, substeps, ppc, laser_count, use_gpu;
+	int i = 0, steps, substeps, ppc, laser_count, window_move_step, use_gpu;
 	
 	std::string current;
 	std::ifstream input_param(parameters_filename);
@@ -46,12 +46,14 @@ void read_input_file(const std::string &parameters_filename, Parameters<T> &para
 			if(input_param >> n_e) i++;
 		} else if(current == "ppc") {
 			if(input_param >> ppc) i++;
+		}else if(current == "window_move_step") {
+			if(input_param >> window_move_step) i++;
 		}
 	}
 	if(i != input_file_count) {
 		std::fprintf(stderr, "Invalid input parameters file!\n"); std::exit(1);
 	}
-	parameters = Parameters(t_f, n_e, num, steps, substeps, ppc, laser_count, max_dim_mult, static_cast<bool>(use_gpu));
+	parameters = Parameters(t_f, n_e, num, steps, substeps, ppc, laser_count, window_move_step, max_dim_mult, static_cast<bool>(use_gpu));
 }
 
 template <std::floating_point T>

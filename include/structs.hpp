@@ -20,11 +20,11 @@ template <std::floating_point T>
 struct Parameters {
 	T t_f, dt, n_e;
 	VectorInt3 num;
-	int steps, substeps, ppc, laser_count;
+	int steps, substeps, ppc, laser_count, window_move_step;
 	Vector3<T> max_dim_mult, r_max, inv_dx, dx;
 	bool use_gpu;
-	Parameters(T t_f_new, T n_e_new, VectorInt3 num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
-		: t_f(t_f_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {
+	Parameters(T t_f_new, T n_e_new, VectorInt3 num_new, int steps_new, int substeps_new, int ppc_new, int laser_count_new, int window_move_step_new, Vector3<T> max_dim_mult_new, bool use_gpu_new)
+		: t_f(t_f_new), n_e(n_e_new), num(num_new), steps(steps_new), substeps(substeps_new), ppc(ppc_new), laser_count(laser_count_new), window_move_step(window_move_step_new), max_dim_mult(max_dim_mult_new), use_gpu(use_gpu_new) {
 			dt = t_f / steps;
 		}
 	void set_domain(Vector3<T> r_max_new, Vector3<T> inv_dx_new, Vector3<T> dx_new) {

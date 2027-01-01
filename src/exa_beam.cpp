@@ -20,7 +20,7 @@
 
 template <std::floating_point T>
 void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers, const std::string &output_directory) {
-	int steps = parameters.steps, substeps = parameters.substeps;
+	int steps = parameters.steps, substeps = parameters.substeps, window_move_step = parameters.window_move_step;
 	cuda::std::array<float, 3> diagnostics;
 	bool use_gpu = parameters.use_gpu;
 	T dt = parameters.dt;
@@ -43,7 +43,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 		initialize_ebj(e_data, b_data, j_data, lasers, dt);
 		cic_scatter_density(rho0_data, particles_data);
 	}
-	for(int step = 0; step <= steps; step++) {
+	for(int s = 0; s <= steps; s++) {
 		if(use_gpu) {
 			hc_push_gpu(particles_data, e_data, b_data, dt);
 			ez_deposit_current_gpu(j_data, particles_data, dt);
@@ -55,14 +55,17 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			fdtd_update_b(b_data, e_data, dt);
 			fdtd_update_e(e_data, b_data, j_data, dt);
 		}
-		if(step > 500) moving_window.move();
-		if(moving_window.will_shift && !use_gpu && step > 500) {
-			offset_fields(e_data, b_data, j_data, rho0_data, moving_window);
-			offset_particles(particles_data, moving_window);
-			moving_window.will_shift = false;
-			std::printf("MOVED WINDOW!\n");
+		if(s > window_move_step) moving_window.move();
+		if(moving_window.will_shift && s > window_move_step) {
+			if(use_gpu) {
+				offset_particles_gpu(particles_data, moving_window);
+				offset_fields_gpu(e_data, b_data, j_data, rho0_data, moving_window);
+			} else {
+				offset_particles(particles_data, moving_window);
+				offset_fields(e_data, b_data, j_data, rho0_data, moving_window);
+			} moving_window.will_shift = false;
 		}
-		if(step % substeps == 0) {
+		if(s % substeps == 0) {
 			if(use_gpu) {
 				cic_scatter_density_gpu(rho_data, particles_data);
 				e_data.transfer_data_gpu_to_cpu(cudaStreamDefault);
@@ -80,7 +83,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			}
 			output_diagnostics.write(reinterpret_cast<const char*>(diagnostics.data()), sizeof(float) * diagnostics.size());
 			
-			std::string filename_data = std::format("{}/fields-{:04d}.vtk", output_directory, step / substeps);
+			std::string filename_data = std::format("{}/fields-{:04d}.vtk", output_directory, s / substeps);
 			std::ofstream output_fields(filename_data, std::ios::binary);
 			if(!output_fields) { std::fprintf(stderr, "Cannot open output fields file!\n"); return; }
 			
@@ -90,7 +93,7 @@ void simulate(const Parameters<T> &parameters, std::span<const Laser<T>> lasers,
 			output_vtk_vector_field(output_fields, vtk_fields, b_data, "B");
 			output_vtk_vector_field(output_fields, vtk_fields, j_data, "J");
 			output_vtk_scalar_field(output_fields, vtk_fields, rho_data, "rho");
-			std::printf("Computed step: %d/%d.\n", step, steps);
+			std::printf("Computed step: %d/%d.\n", s, steps);
 		}
 	}
 	if(use_gpu) {

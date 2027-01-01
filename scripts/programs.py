@@ -31,6 +31,7 @@ def output_init_files(sim_parameters, lasers):
         file.write(f"max_dim_mult_x {sim_parameters.max_dim_mult[0]}\n")
         file.write(f"max_dim_mult_y {sim_parameters.max_dim_mult[1]}\n")
         file.write(f"max_dim_mult_z {sim_parameters.max_dim_mult[2]}\n")
+        file.write(f"window_move_step {sim_parameters.window_move_step}\n")
         file.write(f"laser_count {laser_count}\n")
     
     with open(laser_file, "w") as file:

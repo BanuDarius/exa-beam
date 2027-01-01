@@ -71,9 +71,126 @@ __global__ void offset_fields_gpu_kernel(VectorFieldView<T> e, VectorFieldView<T
 }
 
 template <std::floating_point T>
+__global__ void offset_particles_shift_count_gpu_kernel(ParticlesView<T> particles, std::size_t *block_counts, T z_shift) {
+	extern __shared__ char s_mem[];
+	std::size_t *shared_mem = reinterpret_cast<std::size_t*>(s_mem);
+	
+	int local_idx = threadIdx.x;
+	int block_size = blockDim.x;
+	std::size_t particle_num = particles.particle_num;
+	std::size_t idx = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+	T r_max_x = particles.r_max[0], r_max_y = particles.r_max[1], r_max_z = particles.r_max[2];
+	Vector3<T> dz_vec = { T(0.0), T(0.0), z_shift };
+	
+	std::size_t is_free = 0;
+	if(idx < particle_num) {
+		T w = particles.get_weight(idx);
+		if(w == T(0.0)) is_free = 1;
+		else {
+			Vector3<T> r_vec = particles.get_position(idx);
+			if(r_vec[0] < -r_max_x || r_vec[0] >= r_max_x || r_vec[1] < -r_max_y || r_vec[1] >= r_max_y || r_vec[2] < -r_max_z || r_vec[2] >= r_max_z) {
+				particles.set_weight(T(0.0), idx); is_free = 1;
+			} else {
+				r_vec -= dz_vec;
+				if(r_vec[2] < -r_max_z) {
+					particles.set_weight(T(0.0), idx); is_free = 1;
+				} else particles.set_position(r_vec, idx);
+			}
+		}
+	}
+	shared_mem[local_idx] = is_free;
+	__syncthreads();
+	
+	for(int iter_idx = block_size / 2; iter_idx > 0; iter_idx /= 2) {
+		if(local_idx < iter_idx) shared_mem[local_idx] += shared_mem[local_idx + iter_idx];
+		__syncthreads();
+	}
+	
+	if(local_idx == 0)
+		block_counts[blockIdx.x] = shared_mem[0];
+}
+
+__global__ void offset_particles_scan_blocks_gpu_kernel(std::size_t *block_counts, std::size_t *block_offsets, std::size_t num_blocks) {
+	extern __shared__ char s_mem[];
+	std::size_t *shared_mem = reinterpret_cast<std::size_t*>(s_mem);
+	
+	int local_idx = threadIdx.x;
+	int block_size = blockDim.x;
+	std::size_t acc = 0;
+	
+	for(std::size_t base = 0; base < num_blocks; base += block_size) {
+		std::size_t b = base + local_idx;
+		std::size_t val = (b < num_blocks) ? block_counts[b] : 0;
+		shared_mem[local_idx] = val;
+		__syncthreads();
+		
+		for(int offset = 1; offset < block_size; offset *= 2) {
+			std::size_t add = (local_idx >= offset) ? shared_mem[local_idx - offset] : 0;
+			__syncthreads();
+			shared_mem[local_idx] += add;
+			__syncthreads();
+		}
+		
+		if(b < num_blocks)
+			block_offsets[b] = acc + shared_mem[local_idx] - val;
+		acc += shared_mem[block_size - 1];
+		__syncthreads();
+	}
+}
+
+template <std::floating_point T>
+__global__ void offset_particles_fill_gpu_kernel(ParticlesView<T> particles, std::size_t *block_offsets, int cell_shift) {
+	extern __shared__ char s_mem[];
+	std::size_t *shared_mem = reinterpret_cast<std::size_t*>(s_mem);
+	
+	std::size_t block_offset = block_offsets[blockIdx.x];
+	int nx = particles.num[0], ny = particles.num[1], nz = particles.num[2], ppc = particles.ppc;
+	std::size_t inject_num = static_cast<std::size_t>(nx - 1) * (ny - 1) * cell_shift * ppc;
+	if(block_offset >= inject_num) return;
+	
+	int local_idx = threadIdx.x;
+	int block_size = blockDim.x;
+	std::size_t particle_num = particles.particle_num;
+	std::size_t idx = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+	
+	std::size_t is_free = (idx < particle_num && particles.get_weight(idx) == T(0.0)) ? 1 : 0;
+	shared_mem[local_idx] = is_free;
+	__syncthreads();
+	
+	for(int offset = 1; offset < block_size; offset *= 2) {
+		std::size_t add = (local_idx >= offset) ? shared_mem[local_idx - offset] : 0;
+		__syncthreads();
+		shared_mem[local_idx] += add;
+		__syncthreads();
+	}
+	
+	std::size_t s = block_offset + shared_mem[local_idx] - is_free;
+	if(is_free && s < inject_num) {
+		T dx = particles.dx[0], dy = particles.dx[1], dz = particles.dx[2];
+		T n_e = particles.n_e, particle_weight = n_e * dx * dy * dz / ppc;
+		T r_max_x = particles.r_max[0], r_max_y = particles.r_max[1], r_max_z = particles.r_max[2];
+		
+		std::size_t rem = s;
+		int p = static_cast<int>(rem % ppc); rem /= ppc;
+		int i = static_cast<int>(rem % (nx - 1)); rem /= nx - 1;
+		int j = static_cast<int>(rem % (ny - 1)); rem /= ny - 1;
+		int k = nz - cell_shift - 1 + static_cast<int>(rem);
+		Vector3<T> r_vec = {
+			-r_max_x + static_cast<T>(i) * dx + dx * p / ppc,
+			-r_max_y + static_cast<T>(j) * dy + dy * p / ppc,
+			-r_max_z + static_cast<T>(k) * dz + dz * p / ppc
+		};
+		particles.set_gamma(T(1.0), idx);
+		particles.set_position(r_vec, idx);
+		particles.set_velocity(zero<T>, idx);
+		particles.set_weight(particle_weight, idx);
+	}
+}
+
+template <std::floating_point T>
 __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const ParticlesView<T> particles, T dt) {
 	std::size_t particle_num = particles.particle_num;
-	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
+	std::size_t idx = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
 	
 	if(idx < particle_num) {
 		T w = particles.get_weight(idx);
@@ -125,7 +242,7 @@ __global__ void ez_deposit_current_gpu_kernel(VectorFieldView<T> J, const Partic
 template <std::floating_point T>
 __global__ void cic_scatter_density_gpu_kernel(ScalarFieldView<T> rho, const ParticlesView<T> particles) {
 	std::size_t particle_num = particles.particle_num;
-	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
+	std::size_t idx = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
 	int nx = rho.num[0], ny = rho.num[1], nz = rho.num[2];
 	T qdV = e_0<T> * rho.inv_dx[0] * rho.inv_dx[1] * rho.inv_dx[2];
 	
@@ -208,7 +325,7 @@ __global__ void kinetic_energy_gpu_kernel(const ParticlesView<T> particles, T *d
 	int local_idx = threadIdx.x;
 	int block_size = blockDim.x;
 	std::size_t particle_num = particles.particle_num;
-	std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
+	std::size_t idx = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
 	
 	T energy_kin = T(0.0);
 	if(idx < particle_num) {
@@ -375,6 +492,34 @@ void offset_fields_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorFie
 }
 
 template <std::floating_point T>
+void offset_particles_gpu(Particles<T> &particles_data, const MovingWindow<T> &moving_window) noexcept {
+	ParticlesView particles = particles_data.get_gpu_view();
+	std::size_t particle_num = particles.particle_num;
+	T z_shift = moving_window.z_shift;
+	int cell_shift = moving_window.cell_shift;
+	
+	dim3 threads(threads_1d_nx);
+	dim3 blocks((particle_num + threads.x - 1) / threads.x);
+	int shared_memory = threads.x * sizeof(std::size_t);
+	
+	std::size_t *d_block_counts = nullptr, *d_block_offsets = nullptr;
+	CUDA_CHECK(cudaMalloc(&d_block_counts, blocks.x * sizeof(std::size_t)));
+	CUDA_CHECK(cudaMalloc(&d_block_offsets, blocks.x * sizeof(std::size_t)));
+	
+	offset_particles_shift_count_gpu_kernel<<<blocks, threads, shared_memory>>>(particles, d_block_counts, z_shift);
+	CUDA_CHECK(cudaGetLastError());
+	
+	offset_particles_scan_blocks_gpu_kernel<<<1, threads, shared_memory>>>(d_block_counts, d_block_offsets, blocks.x);
+	CUDA_CHECK(cudaGetLastError());
+	
+	offset_particles_fill_gpu_kernel<<<blocks, threads, shared_memory>>>(particles, d_block_offsets, cell_shift);
+	CUDA_CHECK(cudaGetLastError());
+	
+	CUDA_CHECK(cudaFree(d_block_counts));
+	CUDA_CHECK(cudaFree(d_block_offsets));
+}
+
+template <std::floating_point T>
 void ez_deposit_current_gpu(VectorField<T> &j_data, const Particles<T> &particles_data, T dt) noexcept {
 	VectorFieldView J = j_data.get_gpu_view();
 	ParticlesView particles = particles_data.get_gpu_view();
@@ -492,6 +637,7 @@ void initialize_ebj_gpu(VectorField<T> &e_data, VectorField<T> &b_data, VectorFi
 
 template void compute_lz_gpu(ScalarField<double> &lz_data, const Particles<double> &particles) noexcept;
 template void offset_fields_gpu(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, ScalarField<double> &rho0_data, const MovingWindow<double> &moving_window) noexcept;
+template void offset_particles_gpu(Particles<double> &particles_data, const MovingWindow<double> &moving_window) noexcept;
 template void ez_deposit_current_gpu(VectorField<double> &j_data, const Particles<double> &particles_data, double dt) noexcept;
 template void cic_scatter_density_gpu(ScalarField<double> &rho_data, const Particles<double> &particles_data) noexcept;
 template double electromagnetic_energy_gpu(const VectorField<double> &e_data, const VectorField<double> &b_data) noexcept;
@@ -500,6 +646,7 @@ template double gauss_law_gpu(const VectorField<double> &e_data, const ScalarFie
 template void initialize_ebj_gpu(VectorField<double> &e_data, VectorField<double> &b_data, VectorField<double> &j_data, const DeviceLasers<double> &lasers, double dt) noexcept;
 
 template void compute_lz_gpu(ScalarField<float> &lz_data, const Particles<float> &particles) noexcept;
+template void offset_particles_gpu(Particles<float> &particles_data, const MovingWindow<float> &moving_window) noexcept;
 template void offset_fields_gpu(VectorField<float> &e_data, VectorField<float> &b_data, VectorField<float> &j_data, ScalarField<float> &rho0_data, const MovingWindow<float> &moving_window) noexcept;
 template void ez_deposit_current_gpu(VectorField<float> &j_data, const Particles<float> &particles_data, float dt) noexcept;
 template void cic_scatter_density_gpu(ScalarField<float> &rho_data, const Particles<float> &particles_data) noexcept;

@@ -6,7 +6,7 @@ import scripts.sim_init as sim_init
 import scripts.programs as programs
 import scripts.plot as plot
 
-use_gpu = False
+use_gpu = True
 use_floats = True
 
 ppc = 1
@@ -18,13 +18,14 @@ max_dim_mult = [ 3.0, 3.0, 8.0 ]
 n_e_cm3 = 1e19
 p = 0
 m = 1
-a0 = 4.0
+a0 = 1.0
 tau = 8.0
 omega = 0.057
 w0_mult = 6.0
 
 psi = -1.5 * np.pi * max_dim_mult[2] * w0_mult
 t_f = 3.0 * max_dim_mult[2] * w0_mult * 2.0 * np.pi / omega
+window_move_step = 900
 
 phi = np.radians(0.0)
 theta = np.radians(0.0)
@@ -34,7 +35,7 @@ zeta_x = [ 1.0, 0.0 ]
 zeta_y = [ 0.0, 0.0 ]
 
 if __name__ == "__main__":
-    sim_parameters = sim_init.SimParameters(t_f, n_e_cm3, steps, substeps, num, max_dim_mult, ppc, use_gpu, use_floats)
+    sim_parameters = sim_init.SimParameters(t_f, n_e_cm3, steps, substeps, window_move_step, num, max_dim_mult, ppc, use_gpu, use_floats)
     
     lasers = [
         sim_init.Laser(zeta_x, zeta_y, phi, theta, r0, a0, p, m, w0_mult, omega, tau, psi),
